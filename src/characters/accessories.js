@@ -175,43 +175,44 @@ function wireFrameGlasses(color, finish) {
   const lensMat = new THREE.MeshStandardMaterial({
     color: lensTint,
     transparent: true,
-    opacity: 0.18,
-    metalness: 0.2,
-    roughness: 0.06,
+    opacity: 0.32,
+    metalness: 0.15,
+    roughness: 0.08,
     depthTest: true,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const eyeY = 0.016;
-  const eyeZ = 0.094;
-  const eyeSep = 0.033;
-  const rimR = 0.024;
+  // Head-local +Z faces camera (same convention as circlet gem / classic glasses)
+  const eyeY = 0.01;
+  const eyeZ = 0.108;
+  const eyeSep = 0.035;
+  const rimR = 0.026;
   for (const side of [-1, 1]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(rimR, 0.0018, 10, 36), wire);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(rimR, 0.0024, 10, 36), wire);
     rim.position.set(side * eyeSep, eyeY, eyeZ);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(rimR - 0.002, 28), lensMat);
-    lens.position.set(side * eyeSep, eyeY, eyeZ + 0.0008);
+    lens.position.set(side * eyeSep, eyeY, eyeZ + 0.0012);
     g.add(rim, lens);
   }
-  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0014, 0.014, 8), wire);
+  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.016, 8), wire);
   bridge.rotation.z = Math.PI / 2;
   bridge.position.set(0, eyeY + 0.002, eyeZ);
-  const nosePad = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 8, 6), wire);
-  nosePad.scale.set(0.7, 1.1, 0.55);
-  nosePad.position.set(0, eyeY - 0.01, eyeZ - 0.004);
+  const nosePad = new THREE.Mesh(new THREE.SphereGeometry(0.0036, 8, 6), wire);
+  nosePad.scale.set(0.75, 1.2, 0.55);
+  nosePad.position.set(0, eyeY - 0.014, eyeZ - 0.008);
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.058, 8), wire);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0017, 0.0017, 0.062, 8), wire);
     arm.rotation.z = Math.PI / 2;
-    arm.rotation.y = side * -0.72;
-    arm.position.set(side * 0.058, eyeY, 0.062);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.003, 8, 6), wire);
-    tip.position.set(side * 0.082, eyeY - 0.004, 0.038);
+    arm.rotation.y = side * -0.7;
+    arm.position.set(side * 0.062, eyeY, 0.07);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 8, 6), wire);
+    tip.position.set(side * 0.086, eyeY - 0.005, 0.042);
     g.add(arm, tip);
   }
   g.add(bridge, nosePad);
   // Sit cleanly on the nose bridge for Face/Upper close-ups
-  g.position.set(0, 0.002, 0.002);
-  g.scale.setScalar(1.02);
+  g.position.set(0, -0.006, 0.01);
+  g.scale.setScalar(1.06);
   return g;
 }
 
@@ -253,10 +254,10 @@ function sideSilkRibbon(color, finish) {
   tipR.rotation.z = -0.32;
 
   g.add(left, right, knot, wrap, tailL, tipL, tailR, tipR);
-  // Temple / side-of-head mount — clean against hair, stacks with glasses
-  g.position.set(0.078, 0.108, 0.028);
-  g.rotation.set(0.12, 0.48, 0.18);
-  g.scale.setScalar(0.88);
+  // Temple / side-of-head mount — clear of fringe, stacks with glasses
+  g.position.set(0.088, 0.125, 0.045);
+  g.rotation.set(0.1, 0.42, 0.2);
+  g.scale.setScalar(1.05);
   return g;
 }
 
