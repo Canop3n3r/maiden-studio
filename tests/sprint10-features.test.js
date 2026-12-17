@@ -50,9 +50,9 @@ describe('sprint 10 accessories', () => {
       if (c.userData?.bowTail) tails += 1;
     });
     expect(tails).toBeGreaterThanOrEqual(2);
-    // UpperChest with a downward drop toward the sash (not knee-low on Hips)
-    expect(mesh.position.y).toBeLessThan(0);
-    expect(mesh.position.y).toBeGreaterThan(-0.25);
+    // Spine origin is hip-low on these VRMs — positive Y lifts to sash/waist
+    expect(mesh.position.y).toBeGreaterThan(0.12);
+    expect(mesh.position.y).toBeLessThan(0.35);
   });
 
   it('keeps fairy wing root snug to upper back', () => {

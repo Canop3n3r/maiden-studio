@@ -438,10 +438,10 @@ function backSilkBow(color, finish) {
   const tailL = satinRibbonTail(m, -1);
   const tailR = satinRibbonTail(m, 1);
   g.add(left, right, knot, wrap, tailL, tailR);
-  // UpperChest, dropped to dress sash / natural waist — +Z is camera-away back
-  g.position.set(0, -0.16, 0.1);
+  // Spine origin sits near the hips on these VRMs — lift to the dress sash / natural waist
+  g.position.set(0, 0.22, 0.11);
   g.rotation.y = 0;
-  g.scale.setScalar(1.2);
+  g.scale.setScalar(1.25);
   return g;
 }
 
@@ -624,12 +624,12 @@ export const ACCESSORY_DEFS = [
   { id: 'acc-wand', name: 'Star Wand', bone: BONE.RightHand, build: wand },
   { id: 'acc-capelet', name: 'Capelet', bone: BONE.Chest, build: capelet },
   { id: 'acc-pearl-necklace', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
-  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.UpperChest, build: backSilkBow },
+  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.Spine, build: backSilkBow },
   { id: 'acc-orbit-stars', name: 'Orbiting Star Charms', bone: BONE.UpperChest, build: orbitStars },
   { id: 'acc-star-lantern', name: 'Starlight Lantern Familiar', bone: BONE.UpperChest, build: starlightLantern },
   // Legacy aliases (migrate UFO shawl/sash → new luxury pieces)
   { id: 'acc-shawl', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
-  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.UpperChest, build: backSilkBow },
+  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.Spine, build: backSilkBow },
   { id: 'acc-scarf', name: 'Scarf', bone: BONE.Neck, build: scarf },
   { id: 'acc-earrings', name: 'Drop Earrings', bone: BONE.Head, build: earrings },
 ];
