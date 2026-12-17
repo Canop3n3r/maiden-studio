@@ -373,40 +373,41 @@ function pearlNecklace(color, finish) {
   return g;
 }
 
-/** Soft satin bow loop — torus flattened so the opening faces the back camera. */
+/** Soft satin bow loop — open torus so back view reads a classic ribbon oval. */
 function satinRibbonLoop(m, side = 1) {
-  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.011, 10, 28), m);
-  // Stand the ring in the YZ plane so back view sees a classic ribbon loop
+  // Larger major radius + thinner tube = visible open loop (not a solid pill)
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0075, 12, 36), m);
   loop.rotation.y = Math.PI / 2;
-  loop.rotation.z = side * 0.35;
-  loop.rotation.x = side * 0.12;
-  loop.scale.set(1.15, 0.85, 1);
-  loop.position.set(side * 0.032, 0.008, 0.01);
+  loop.rotation.z = side * 0.42;
+  loop.rotation.x = side * 0.08;
+  loop.scale.set(1.35, 0.95, 1.05);
+  loop.position.set(side * 0.038, 0.01, 0.012);
   return loop;
 }
 
-/** Gently curved tapered silk tail (extruded ribbon facing the back camera). */
+/** Gently curved tapered silk tail — wide ribbon face toward the back camera. */
 function satinRibbonTail(m, side = 1) {
   const shape = new THREE.Shape();
-  shape.moveTo(-0.012, 0);
-  shape.lineTo(0.012, 0);
-  shape.quadraticCurveTo(0.016 * side, -0.05, 0.008 * side, -0.1);
-  shape.quadraticCurveTo(0.002 * side, -0.13, -0.006 * side, -0.125);
-  shape.quadraticCurveTo(-0.014, -0.07, -0.012, 0);
+  // Wider ribbon strip that tapers and curves as it falls
+  shape.moveTo(-0.018, 0);
+  shape.lineTo(0.018, 0);
+  shape.quadraticCurveTo(0.02 * side, -0.04, 0.014 * side, -0.08);
+  shape.quadraticCurveTo(0.01 * side, -0.12, 0.004 * side, -0.145);
+  shape.quadraticCurveTo(-0.002 * side, -0.15, -0.01 * side, -0.13);
+  shape.quadraticCurveTo(-0.018, -0.07, -0.018, 0);
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.004,
+    depth: 0.0035,
     bevelEnabled: true,
-    bevelThickness: 0.0012,
-    bevelSize: 0.0012,
+    bevelThickness: 0.001,
+    bevelSize: 0.001,
     bevelSegments: 1,
-    curveSegments: 10,
+    curveSegments: 12,
   });
-  // Face the flat ribbon toward the back camera (+Z)
-  geo.rotateY(Math.PI / 2);
+  // Keep the wide face toward +Z (back camera)
   const mesh = new THREE.Mesh(geo, m);
-  mesh.position.set(side * 0.012, -0.01, 0.006);
-  mesh.rotation.z = side * 0.22;
-  mesh.rotation.x = 0.1;
+  mesh.position.set(side * 0.01, -0.012, 0.008);
+  mesh.rotation.z = side * 0.28;
+  mesh.rotation.x = 0.15;
   mesh.userData.bowTail = true;
   mesh.userData.bowTailSide = side;
   return mesh;
@@ -418,30 +419,30 @@ function backSilkBow(color, finish) {
   g.name = 'acc-back-bow';
   g.userData.bowSway = true;
   const m = mat(color, finish === 'matte' ? 'silk' : finish, {});
-  m.roughness = Math.min(m.roughness ?? 0.4, 0.26);
-  m.metalness = Math.max(m.metalness ?? 0.06, 0.14);
+  m.roughness = Math.min(m.roughness ?? 0.4, 0.24);
+  m.metalness = Math.max(m.metalness ?? 0.06, 0.16);
   if ('sheen' in m) {
-    m.sheen = 0.9;
-    m.sheenRoughness = 0.2;
-    m.sheenColor = color.clone().offsetHSL(0, 0, 0.18);
+    m.sheen = 0.95;
+    m.sheenRoughness = 0.18;
+    m.sheenColor = color.clone().offsetHSL(0, 0, 0.2);
   }
-  const mDark = mat(color.clone().multiplyScalar(0.72), 'silk');
-  mDark.roughness = 0.3;
+  const mDark = mat(color.clone().multiplyScalar(0.68), 'silk');
+  mDark.roughness = 0.28;
 
   const left = satinRibbonLoop(m, -1);
   const right = satinRibbonLoop(m, 1);
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 10), mDark);
-  knot.scale.set(1.45, 0.85, 1.1);
-  const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0045, 8, 18), m);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 10), mDark);
+  knot.scale.set(1.55, 0.8, 1.15);
+  const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.01, 0.004, 8, 18), m);
   wrap.rotation.x = Math.PI / 2;
-  wrap.scale.set(1.35, 1, 0.9);
+  wrap.scale.set(1.4, 1, 0.95);
   const tailL = satinRibbonTail(m, -1);
   const tailR = satinRibbonTail(m, 1);
   g.add(left, right, knot, wrap, tailL, tailR);
-  // Spine origin sits near the hips on these VRMs — lift to the dress sash / natural waist
-  g.position.set(0, 0.22, 0.11);
+  // Spine is hip-low — lift to the dress sash / natural waist (tuned vs Back screenshot)
+  g.position.set(0, 0.15, 0.11);
   g.rotation.y = 0;
-  g.scale.setScalar(1.25);
+  g.scale.setScalar(1.3);
   return g;
 }
 

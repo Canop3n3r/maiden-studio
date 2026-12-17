@@ -51,8 +51,8 @@ describe('sprint 10 accessories', () => {
     });
     expect(tails).toBeGreaterThanOrEqual(2);
     // Spine origin is hip-low on these VRMs — positive Y lifts to sash/waist
-    expect(mesh.position.y).toBeGreaterThan(0.12);
-    expect(mesh.position.y).toBeLessThan(0.35);
+    expect(mesh.position.y).toBeGreaterThan(0.1);
+    expect(mesh.position.y).toBeLessThan(0.28);
   });
 
   it('keeps fairy wing root snug to upper back', () => {
