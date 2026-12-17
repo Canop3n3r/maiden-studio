@@ -239,6 +239,10 @@ export function createHUD(api) {
     const name = prompt('Name this look', `${api.getActiveId()} look`);
     if (name) api.saveLookSlot?.(name);
   });
+  document.getElementById('btn-import-look')?.addEventListener('click', () => {
+    const code = prompt('Paste Look Code');
+    if (code) api.importLookCode?.(code);
+  });
 
   bindPill(fireflyToggle, () => Boolean(api.getFirefly?.()), (on) => api.setFirefly?.(on));
   bindPill(bubblesToggle, () => Boolean(api.getBubbles?.()), (on) => api.setBubbles?.(on));
@@ -478,9 +482,22 @@ export function createHUD(api) {
       wrap.className = 'saved-look-row';
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'chip';
-      btn.innerHTML = `${look.name}<span class="sub">${look.characterId}</span>`;
+      btn.className = 'chip saved-look-chip';
+      const swatches = api.getLookSwatches?.(look) ?? ['#6b4a3a', '#c45c5c', '#e8b878'];
+      const dots = swatches
+        .map((hex) => `<span class="look-swatch" style="background:${hex}"></span>`)
+        .join('');
+      btn.innerHTML = `<span class="look-swatches">${dots}</span><span class="look-label">${look.name}<span class="sub">${look.characterId}</span></span>`;
       btn.addEventListener('click', () => api.loadLookSlot?.(look.id));
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'chip look-copy';
+      copy.textContent = '⎘';
+      copy.title = 'Copy Look Code';
+      copy.addEventListener('click', (e) => {
+        e.stopPropagation();
+        api.copyLookCode?.(look.id);
+      });
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'chip danger';
@@ -490,7 +507,7 @@ export function createHUD(api) {
         e.stopPropagation();
         api.deleteLookSlot?.(look.id);
       });
-      wrap.append(btn, del);
+      wrap.append(btn, copy, del);
       savedLooksEl.appendChild(wrap);
     }
   }

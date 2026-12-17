@@ -79,6 +79,66 @@ export function deleteSavedLook(id, existing = []) {
 }
 
 /**
+ * Tiny palette swatches for a saved look chip (hair / outfit / accent).
+ * @param {object} outfit
+ * @returns {[string, string, string]}
+ */
+export function lookSwatchColors(outfit) {
+  const colors = outfit?.colors ?? {};
+  return [
+    colors.hair || '#6b4a3a',
+    colors.top || colors.outfit || '#c45c5c',
+    colors.bottom || colors.accessory || '#e8b878',
+  ];
+}
+
+/**
+ * Encode a look as a compact shareable code (base64 JSON).
+ * @param {{ name?: string, characterId: string, outfit: object, pose?: string }} look
+ */
+export function encodeLookCode(look) {
+  const payload = {
+    v: 1,
+    name: look.name || 'Shared Look',
+    characterId: look.characterId,
+    outfit: validateOutfit(look.outfit).outfit,
+    pose: look.pose || 'relaxed',
+  };
+  const json = JSON.stringify(payload);
+  if (typeof btoa === 'function') {
+    return `maiden1:${btoa(unescape(encodeURIComponent(json)))}`;
+  }
+  return `maiden1:${Buffer.from(json, 'utf8').toString('base64')}`;
+}
+
+/**
+ * Decode a look code back into a SavedLook-shaped object (no id yet).
+ * @param {string} code
+ * @returns {{ name: string, characterId: string, outfit: object, pose: string } | null}
+ */
+export function decodeLookCode(code) {
+  if (!code || typeof code !== 'string') return null;
+  const raw = code.trim();
+  const body = raw.startsWith('maiden1:') ? raw.slice('maiden1:'.length) : raw;
+  try {
+    const json =
+      typeof atob === 'function'
+        ? decodeURIComponent(escape(atob(body)))
+        : Buffer.from(body, 'base64').toString('utf8');
+    const data = JSON.parse(json);
+    if (!data || !['clara', 'sera', 'lyra'].includes(data.characterId)) return null;
+    return {
+      name: String(data.name || 'Imported Look').slice(0, 40),
+      characterId: data.characterId,
+      outfit: validateOutfit(data.outfit).outfit,
+      pose: typeof data.pose === 'string' ? data.pose : 'relaxed',
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * @param {Pick<Storage, 'getItem'|'setItem'>} storage
  */
 export function createSavedLooksStore(storage) {

@@ -19,10 +19,11 @@ import {
 } from '../src/core/persistence.js';
 
 describe('choreographed emotes', () => {
-  it('defines four showcase emotes', () => {
-    expect(EMOTES).toHaveLength(4);
+  it('defines six showcase emotes', () => {
+    expect(EMOTES).toHaveLength(6);
     expect(getEmote('runway-spin')?.name).toMatch(/Runway/i);
     expect(getEmote('shy-wave')).toBeTruthy();
+    expect(getEmote('starlight-spin')).toBeTruthy();
     expect(getEmote('magic-cast')).toBeTruthy();
     expect(getEmote('big-stretch')).toBeTruthy();
   });
