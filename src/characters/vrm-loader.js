@@ -7,8 +7,19 @@ const BASE = import.meta.env.BASE_URL || '/';
 export const VRM_PATHS = {
   clara: `${BASE}models/AvatarSample_A.vrm`,
   sera: `${BASE}models/AvatarSample_B.vrm`,
-  lyra: `${BASE}models/AvatarSample_C.vrm`,
+  lyra: `${BASE}models/HairSample_Female_CC0.vrm`,
 };
+
+/** In-memory cache so cast switches are instant after first load. */
+/** @type {Map<string, import('@pixiv/three-vrm').VRM>} */
+const vrmCache = new Map();
+
+/**
+ * @param {string} id
+ */
+export function getCachedVRM(id) {
+  return vrmCache.get(id) ?? null;
+}
 
 /**
  * Load a VRM avatar (bundled under public/models).
@@ -30,14 +41,12 @@ export function loadVRM(url, onProgress) {
           return;
         }
 
-        // VRM0 models face +Z in older convention — rotate to Three.js -Z forward
         VRMUtils.rotateVRM0(vrm);
 
-        // Perf: combine skeletons / drop unused
         try {
           VRMUtils.removeUnnecessaryVertices(vrm.scene);
         } catch {
-          /* older helpers may throw on some assets */
+          /* optional */
         }
         try {
           VRMUtils.combineSkeletons(vrm.scene);
@@ -55,9 +64,10 @@ export function loadVRM(url, onProgress) {
 
         resolve({ vrm, gltf });
       },
-      ( ProgressiveEvent) => {
-        if (!onProgress || !ProgressiveEvent.total) return;
-        onProgress(ProgressiveEvent.loaded / ProgressiveEvent.total);
+      (evt) => {
+        if (!onProgress) return;
+        if (evt.total > 0) onProgress(evt.loaded / evt.total);
+        else onProgress(Math.min(0.92, (evt.loaded || 0) / 12e6));
       },
       (err) => reject(err),
     );
@@ -65,16 +75,40 @@ export function loadVRM(url, onProgress) {
 }
 
 /**
- * Preload all cast VRMs.
- * @param {(id: string, ratio: number) => void} [onProgress]
+ * Load (or return cached) VRM for a cast member.
+ * @param {string} id
+ * @param {(ratio: number) => void} [onProgress]
+ */
+export async function loadCastVRM(id, onProgress) {
+  const cached = vrmCache.get(id);
+  if (cached) {
+    onProgress?.(1);
+    return cached;
+  }
+  const url = VRM_PATHS[id];
+  if (!url) throw new Error(`Unknown cast id ${id}`);
+  const { vrm } = await loadVRM(url, onProgress);
+  vrmCache.set(id, vrm);
+  return vrm;
+}
+
+/**
+ * Preload all cast VRMs into the memory cache.
+ * @param {(id: string, ratio: number, overall: number) => void} [onProgress]
  */
 export async function loadAllCast(onProgress) {
   /** @type {Record<string, import('@pixiv/three-vrm').VRM>} */
   const out = {};
   const ids = Object.keys(VRM_PATHS);
+  let completed = 0;
   for (const id of ids) {
-    const { vrm } = await loadVRM(VRM_PATHS[id], (r) => onProgress?.(id, r));
+    const vrm = await loadCastVRM(id, (r) => {
+      const overall = (completed + Math.min(1, r)) / ids.length;
+      onProgress?.(id, r, overall);
+    });
     out[id] = vrm;
+    completed += 1;
+    onProgress?.(id, 1, completed / ids.length);
   }
   return out;
 }

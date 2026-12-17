@@ -5,18 +5,27 @@ import {
   updateCharacter,
   setCharacterOutfit,
   setCharacterPose,
+  setCharacterExpression,
+  setCharacterBlush,
+  setCharacterHoldPose,
   pokeCharacter,
 } from './characters/character.js';
 import { loadAllCast } from './characters/vrm-loader.js';
 import { createControls } from './interaction/controls.js';
 import { createHUD } from './ui/hud.js';
 import { createPersistence, CHARACTER_IDS } from './core/persistence.js';
-import { surpriseOutfit, validateOutfit } from './core/wardrobe-catalog.js';
+import {
+  surpriseOutfit,
+  validateOutfit,
+  applyWardrobePreset,
+} from './core/wardrobe-catalog.js';
+import { setMoodValue } from './core/mood.js';
 
 const canvas = document.getElementById('stage');
 const loadingEl = document.getElementById('loading');
 const loadingFill = document.getElementById('loading-fill');
 const loadingLabel = document.getElementById('loading-label');
+const loadingPct = document.getElementById('loading-pct');
 
 const studio = createStudio(canvas);
 const persistence = createPersistence(window.localStorage);
@@ -26,24 +35,24 @@ const saveData = persistence.load();
 const characters = {};
 let activeId = saveData.activeCharacter || 'clara';
 let activePose = 'relaxed';
+let holdPose = false;
 /** @type {ReturnType<typeof createHUD> | null} */
 let hud = null;
 /** @type {ReturnType<typeof createControls> | null} */
 let controls = null;
-let cameraPreset = 'full'; // 'full' | 'face'
+let cameraPreset = 'full';
 
 function setLoading(ratio, label) {
-  if (loadingFill) loadingFill.style.width = `${Math.round(ratio * 100)}%`;
+  const pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
+  if (loadingFill) loadingFill.style.width = `${pct}%`;
   if (loadingLabel) loadingLabel.textContent = label;
+  if (loadingPct) loadingPct.textContent = `${pct}%`;
 }
 
 async function boot() {
-  setLoading(0.05, 'Loading cast…');
-  let done = 0;
-  const vrms = await loadAllCast((id, r) => {
-    const overall = (done + r) / CHARACTER_IDS.length;
-    setLoading(0.05 + overall * 0.9, `Loading ${id}…`);
-    if (r >= 0.999) done = Math.min(CHARACTER_IDS.length, done + 1);
+  setLoading(0.02, 'Loading cast…');
+  const vrms = await loadAllCast((id, r, overall) => {
+    setLoading(0.02 + overall * 0.92, `Loading ${id}… ${Math.round(r * 100)}%`);
   });
 
   for (const id of CHARACTER_IDS) {
@@ -58,7 +67,9 @@ async function boot() {
 
   if (!characters[activeId]) activeId = 'clara';
   characters[activeId].group.visible = true;
-  studio.setBackdrop(saveData.backdrop || 'cyclorama');
+
+  const initialBackdrop = saveData.backdrop || 'portrait';
+  studio.setBackdrop(initialBackdrop);
 
   controls = createControls({
     canvas,
@@ -69,17 +80,32 @@ async function boot() {
       syncSaveCharacter();
     },
   });
+  // Aspect-aware framing (pull Full back so shoes + pedestal fit)
   applyCameraPreset(cameraPreset);
+  window.addEventListener('resize', () => {
+    applyCameraPreset(cameraPreset);
+  });
 
   hud = createHUD({
     getActiveId: () => activeId,
     getMood: () => characters[activeId].mood.value,
     getOutfit: () => characters[activeId].outfit,
     getPose: () => activePose,
+    getExpression: () => characters[activeId].expression.current,
     getBackdrop: () => studio.backdropId,
     getCameraPreset: () => cameraPreset,
+    getHoldPose: () => holdPose,
     setMode: (mode) => controls?.setMode(mode),
     selectCharacter,
+    setMood: (value) => {
+      characters[activeId].mood = setMoodValue(characters[activeId].mood, value);
+      syncSaveCharacter();
+    },
+    setBlush: (blush) => {
+      setCharacterBlush(characters[activeId], blush);
+      syncSaveCharacter();
+      hud?.refresh();
+    },
     setWardrobeItem: (category, itemId) => {
       const c = characters[activeId];
       const next = validateOutfit({ ...c.outfit, [category]: itemId }).outfit;
@@ -97,13 +123,9 @@ async function boot() {
       syncSaveCharacter();
       hud?.refresh();
     },
-    setWardrobeFinish: (category, finish) => {
+    applyPreset: (presetId) => {
       const c = characters[activeId];
-      const next = {
-        ...c.outfit,
-        finishes: { ...c.outfit.finishes, [category]: finish },
-      };
-      setCharacterOutfit(c, validateOutfit(next).outfit);
+      setCharacterOutfit(c, applyWardrobePreset(c.id, presetId));
       syncSaveCharacter();
       hud?.refresh();
     },
@@ -118,6 +140,14 @@ async function boot() {
       setCharacterPose(characters[activeId], poseId, performance.now() / 1000);
       syncSaveCharacter();
       hud?.refresh();
+    },
+    setExpression: (exprId) => {
+      setCharacterExpression(characters[activeId], exprId, performance.now() / 1000);
+      hud?.refresh();
+    },
+    setHoldPose: (hold) => {
+      holdPose = hold;
+      setCharacterHoldPose(characters[activeId], hold);
     },
     setBackdrop: (id) => {
       studio.setBackdrop(id);
@@ -160,14 +190,14 @@ async function boot() {
       now: t,
       camera: studio.camera,
     });
-    controls?.updateCamera(character.group);
+    controls?.updateCamera(character.group, dt);
+    studio.update?.(dt);
     studio.updateContactShadow(character.group);
     studio.renderer.render(studio.scene, studio.camera);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
-  // Debug / Playwright hooks
   window.__maiden = {
     getActiveId: () => activeId,
     selectCharacter,
@@ -181,6 +211,14 @@ async function boot() {
       setCharacterPose(characters[activeId], id, performance.now() / 1000);
       hud?.refresh();
     },
+    setExpression: (id) => {
+      setCharacterExpression(characters[activeId], id, performance.now() / 1000);
+      hud?.refresh();
+    },
+    applyPreset: (id) => {
+      setCharacterOutfit(characters[activeId], applyWardrobePreset(activeId, id));
+      hud?.refresh();
+    },
     surprise: () => {
       setCharacterOutfit(characters[activeId], surpriseOutfit());
       hud?.refresh();
@@ -191,6 +229,7 @@ async function boot() {
       cameraPreset = p;
       applyCameraPreset(p);
     },
+    setBackdrop: (id) => studio.setBackdrop(id),
     ready: true,
   };
 }
@@ -212,23 +251,13 @@ function selectCharacter(id) {
   activeId = id;
   characters[activeId].group.visible = true;
   activePose = characters[activeId].poseBlend.activeId;
+  setCharacterHoldPose(characters[activeId], holdPose);
   syncSaveCharacter();
   hud?.refresh();
 }
 
 function applyCameraPreset(preset) {
-  if (!controls) return;
-  if (preset === 'face') {
-    controls.orbit.radius = 1.05;
-    controls.orbit.phi = 1.32;
-    controls.orbit.theta = 0.05;
-    controls.lookHeight = 1.52;
-  } else {
-    controls.orbit.radius = 2.85;
-    controls.orbit.phi = 1.28;
-    controls.orbit.theta = 0.12;
-    controls.lookHeight = 1.05;
-  }
+  controls?.setCameraPreset(preset);
 }
 
 boot().catch((err) => {

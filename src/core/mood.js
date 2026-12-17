@@ -71,3 +71,13 @@ export function stepMood(state, dt) {
   const next = state.value + (rest - state.value) * Math.min(1, 0.015 * dt);
   return { ...state, value: clampMood(next) };
 }
+
+/**
+ * Direct mood slider set.
+ * @param {MoodState} state
+ * @param {number} value
+ * @returns {MoodState}
+ */
+export function setMoodValue(state, value) {
+  return { ...state, value: clampMood(value) };
+}

@@ -28,6 +28,7 @@
           <h2 class="loading-brand">Maiden Studio</h2>
           <p id="loading-label" class="loading-label">Loading cast…</p>
           <div class="loading-bar"><div id="loading-fill" class="loading-fill"></div></div>
+          <p id="loading-pct" class="loading-pct">0%</p>
         </div>
       </div>
       <canvas id="stage"></canvas>
@@ -40,11 +41,14 @@
                 Touch
               </button>
               <button type="button" data-mode="orbit" class="mode-btn" title="Orbit camera">Orbit</button>
-              <button type="button" data-mode="move" class="mode-btn" title="Move &amp; Spin">Move</button>
+              <button type="button" data-mode="move" class="mode-btn" title="Pull limbs &amp; Move">Move</button>
             </div>
             <div class="mode-toggle camera-toggle" role="group" aria-label="Camera framing">
               <button type="button" data-camera="full" class="mode-btn camera-btn active" title="Full body">
                 Full
+              </button>
+              <button type="button" data-camera="upper" class="mode-btn camera-btn" title="Upper body">
+                Upper
               </button>
               <button type="button" data-camera="face" class="mode-btn camera-btn" title="Face close-up">
                 Face
@@ -69,15 +73,31 @@
               <div id="character-list" class="chip-grid"></div>
               <div class="mood-row">
                 <span class="mood-label">Mood</span>
+                <input
+                  type="range"
+                  id="mood-slider"
+                  class="mood-slider"
+                  min="0"
+                  max="100"
+                  value="50"
+                  aria-label="Mood"
+                />
                 <div class="mood-bar" aria-hidden="true"><div id="mood-fill" class="mood-fill"></div></div>
               </div>
             </section>
 
             <section id="tab-wardrobe" class="tab-panel" role="tabpanel">
-              <div id="wardrobe-categories" class="category-tabs"></div>
-              <div id="wardrobe-items" class="chip-grid"></div>
+              <p class="section-label">Presets</p>
+              <div id="preset-list" class="chip-grid"></div>
+              <p class="section-label">Recolor</p>
+              <div id="recolor-channels" class="category-tabs"></div>
               <div id="color-swatches" class="swatch-row"></div>
-              <div id="finish-swatches" class="swatch-row finishes"></div>
+              <div class="blush-row">
+                <span class="mood-label">Blush</span>
+                <input type="range" id="blush-slider" class="mood-slider" min="0" max="100" value="20" aria-label="Blush" />
+              </div>
+              <p class="section-label">Accessories</p>
+              <div id="accessory-list" class="chip-grid"></div>
               <div class="wardrobe-actions">
                 <button type="button" id="btn-surprise" class="action-btn">Surprise</button>
                 <button type="button" id="btn-save" class="action-btn primary">Save Look</button>
@@ -85,11 +105,20 @@
             </section>
 
             <section id="tab-poses" class="tab-panel" role="tabpanel">
+              <p class="section-label">Poses</p>
               <div id="pose-list" class="chip-grid"></div>
+              <p class="section-label">Expressions</p>
+              <div id="expression-list" class="chip-grid"></div>
+              <label class="toggle-row">
+                <input type="checkbox" id="hold-pose-toggle" />
+                <span>Hold Pose (vs Spring Back)</span>
+              </label>
             </section>
 
             <section id="tab-studio" class="tab-panel" role="tabpanel">
+              <p class="section-label">Environments</p>
               <div id="backdrop-list" class="chip-grid"></div>
+              <p class="section-label">Camera</p>
               <div id="camera-preset-list" class="chip-grid"></div>
             </section>
           </div>

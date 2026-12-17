@@ -1,5 +1,5 @@
 /**
- * Wardrobe catalog & validation (pure data).
+ * Wardrobe catalog, presets & validation (pure data).
  */
 
 export const CATEGORIES = Object.freeze([
@@ -11,6 +11,15 @@ export const CATEGORIES = Object.freeze([
   'accessory',
 ]);
 
+/** Live recolor channels shown in the Look tab. */
+export const RECOLOR_CHANNELS = Object.freeze([
+  { id: 'hair', label: 'Hair' },
+  { id: 'eyes', label: 'Eyes' },
+  { id: 'top', label: 'Outfit' },
+  { id: 'bottom', label: 'Accent' },
+  { id: 'accessory', label: 'Accessory' },
+]);
+
 export const FINISHES = Object.freeze(['matte', 'silk', 'leather', 'metallic']);
 
 export const COLOR_PALETTES = Object.freeze({
@@ -18,7 +27,28 @@ export const COLOR_PALETTES = Object.freeze({
   jewel: ['#2c4a6e', '#3d5c4a', '#6b3a5a', '#8a6a2a', '#4a3a6e'],
   neutrals: ['#1a1520', '#3a3238', '#6e6360', '#cfc4bb', '#f6ebe3'],
   vivid: ['#c45c5c', '#d4894a', '#e0c35a', '#5a9e7a', '#5a7ec4'],
-  hair: ['#1a1210', '#3d2317', '#6b3a1f', '#b08968', '#d4c4a8', '#8b4a6b', '#2a3a5a'],
+  hair: [
+    '#1a1210',
+    '#3d2317',
+    '#4a2a18',
+    '#6b3a1f',
+    '#b08968',
+    '#d4c4a8',
+    '#e8e0f0',
+    '#c8b8e8',
+    '#8b4a6b',
+    '#2a3a5a',
+  ],
+  eyes: [
+    '#8a6a3a',
+    '#2f8a5a',
+    '#6a68c8',
+    '#3a6aaa',
+    '#c45c3a',
+    '#4a3a2a',
+    '#2a8aaa',
+    '#a86898',
+  ],
 });
 
 /**
@@ -35,7 +65,7 @@ export const COLOR_PALETTES = Object.freeze({
 
 /** @type {WardrobeItem[]} */
 export const WARDROBE_ITEMS = Object.freeze([
-  // Hair
+  // Hair (style labels — color handled by recolor)
   { id: 'hair-waves', name: 'Long Waves', category: 'hair', physics: 'chain', defaultColor: '#3d2317' },
   { id: 'hair-ponytail', name: 'High Ponytail', category: 'hair', physics: 'chain', defaultColor: '#1a1210' },
   { id: 'hair-twintails', name: 'Twin-Tails', category: 'hair', physics: 'chain', defaultColor: '#6b3a1f' },
@@ -62,14 +92,291 @@ export const WARDROBE_ITEMS = Object.freeze([
   { id: 'feet-boots', name: 'Ankle Boots', category: 'footwear', defaultColor: '#3a3238', defaultFinish: 'leather' },
   { id: 'feet-heels', name: 'Strappy Heels', category: 'footwear', defaultColor: '#c45c5c', defaultFinish: 'silk' },
   { id: 'feet-fantasy', name: 'Fantasy Boots', category: 'footwear', tags: ['fantasy'], defaultColor: '#8a6a2a', defaultFinish: 'metallic' },
-  // Accessories
-  { id: 'acc-glasses', name: 'Glasses', category: 'accessory', defaultColor: '#1a1520', defaultFinish: 'metallic' },
-  { id: 'acc-circlet', name: 'Circlet', category: 'accessory', tags: ['fantasy'], defaultColor: '#e0c35a', defaultFinish: 'metallic' },
-  { id: 'acc-bow', name: 'Ribbon Bow', category: 'accessory', defaultColor: '#c45c5c', defaultFinish: 'silk' },
-  { id: 'acc-scarf', name: 'Scarf', category: 'accessory', physics: 'sway', defaultColor: '#5a7ec4', defaultFinish: 'silk' },
-  { id: 'acc-earrings', name: 'Drop Earrings', category: 'accessory', defaultColor: '#e0c35a', defaultFinish: 'metallic' },
+  // Accessories (bone-mounted)
   { id: 'acc-none', name: 'None', category: 'accessory', defaultColor: '#000000' },
+  { id: 'acc-bow', name: 'Hair Ribbon', category: 'accessory', defaultColor: '#c45c5c', defaultFinish: 'silk' },
+  { id: 'acc-circlet', name: 'Silver Circlet', category: 'accessory', tags: ['fantasy'], defaultColor: '#e0c35a', defaultFinish: 'metallic' },
+  { id: 'acc-cat-ears', name: 'Cat Ears', category: 'accessory', defaultColor: '#2a1a18', defaultFinish: 'matte' },
+  { id: 'acc-glasses', name: 'Glasses', category: 'accessory', defaultColor: '#1a1520', defaultFinish: 'metallic' },
+  { id: 'acc-choker', name: 'Pendant Choker', category: 'accessory', defaultColor: '#c8d0d8', defaultFinish: 'metallic' },
+  { id: 'acc-capelet', name: 'Capelet / Scarf', category: 'accessory', tags: ['fantasy'], physics: 'sway', defaultColor: '#6b3a5a', defaultFinish: 'silk' },
+  { id: 'acc-wings', name: 'Fairy Wings', category: 'accessory', tags: ['fantasy'], defaultColor: '#e8e0f8', defaultFinish: 'silk' },
+  { id: 'acc-earrings', name: 'Drop Earrings', category: 'accessory', defaultColor: '#e0c35a', defaultFinish: 'metallic' },
+  { id: 'acc-scarf', name: 'Scarf', category: 'accessory', physics: 'sway', defaultColor: '#5a7ec4', defaultFinish: 'silk' },
 ]);
+
+/**
+ * One-tap wardrobe presets per character (palette + accessory).
+ * @type {Record<string, { id: string, name: string, outfit: Partial<import('./wardrobe-catalog.js').Outfit> & { blush?: number } }[]>}
+ */
+export const WARDROBE_PRESETS = Object.freeze({
+  clara: [
+    {
+      id: 'signature',
+      name: 'Signature',
+      outfit: {
+        hair: 'hair-ponytail',
+        top: 'top-crop',
+        bottom: 'bottom-pleated',
+        outerwear: 'outer-none',
+        footwear: 'feet-boots',
+        accessory: 'acc-bow',
+        blush: 0.22,
+        colors: {
+          hair: '#4a2a18',
+          eyes: '#8a6a3a',
+          top: '#f0e4d4',
+          bottom: '#1e2f55',
+          footwear: '#6b4434',
+          accessory: '#c45c3a',
+        },
+      },
+    },
+    {
+      id: 'cozy',
+      name: 'Cozy Casual',
+      outfit: {
+        hair: 'hair-waves',
+        top: 'top-sweater',
+        bottom: 'bottom-jeans',
+        outerwear: 'outer-none',
+        footwear: 'feet-sneakers',
+        accessory: 'acc-glasses',
+        blush: 0.18,
+        colors: {
+          hair: '#6b3a1f',
+          eyes: '#8a6a3a',
+          top: '#c4785a',
+          bottom: '#2a3a5a',
+          footwear: '#f6ebe3',
+          accessory: '#3a3238',
+        },
+      },
+    },
+    {
+      id: 'fantasy',
+      name: 'Fantasy',
+      outfit: {
+        hair: 'hair-braid-crown',
+        top: 'top-corset-gown',
+        bottom: 'bottom-fantasy-skirt',
+        outerwear: 'outer-cloak',
+        footwear: 'feet-fantasy',
+        accessory: 'acc-circlet',
+        blush: 0.28,
+        colors: {
+          hair: '#b08968',
+          eyes: '#c45c3a',
+          top: '#6b3a5a',
+          bottom: '#4a3a6e',
+          outerwear: '#2c4a6e',
+          footwear: '#8a6a2a',
+          accessory: '#e0c35a',
+        },
+      },
+    },
+    {
+      id: 'evening',
+      name: 'Evening',
+      outfit: {
+        hair: 'hair-waves',
+        top: 'top-sundress',
+        bottom: 'bottom-pleated',
+        outerwear: 'outer-shawl',
+        footwear: 'feet-heels',
+        accessory: 'acc-earrings',
+        blush: 0.35,
+        colors: {
+          hair: '#3d2317',
+          eyes: '#8a6a3a',
+          top: '#e8b4a0',
+          bottom: '#1e2f55',
+          outerwear: '#d4a574',
+          footwear: '#c45c5c',
+          accessory: '#e0c35a',
+        },
+      },
+    },
+  ],
+  sera: [
+    {
+      id: 'signature',
+      name: 'Signature',
+      outfit: {
+        hair: 'hair-bob',
+        top: 'top-tunic',
+        bottom: 'bottom-leggings',
+        outerwear: 'outer-jacket',
+        footwear: 'feet-fantasy',
+        accessory: 'acc-earrings',
+        blush: 0.1,
+        colors: {
+          hair: '#0e0c0d',
+          eyes: '#2f8a5a',
+          top: '#6b2438',
+          bottom: '#141214',
+          outerwear: '#2a282c',
+          footwear: '#2a2220',
+          accessory: '#c8d0d8',
+        },
+      },
+    },
+    {
+      id: 'cozy',
+      name: 'Cozy Casual',
+      outfit: {
+        hair: 'hair-bob',
+        top: 'top-sweater',
+        bottom: 'bottom-jeans',
+        outerwear: 'outer-none',
+        footwear: 'feet-boots',
+        accessory: 'acc-glasses',
+        blush: 0.08,
+        colors: {
+          hair: '#1a1210',
+          eyes: '#2f8a5a',
+          top: '#3a3238',
+          bottom: '#1a1520',
+          footwear: '#2a2220',
+          accessory: '#1a1520',
+        },
+      },
+    },
+    {
+      id: 'fantasy',
+      name: 'Fantasy',
+      outfit: {
+        hair: 'hair-ponytail',
+        top: 'top-corset-gown',
+        bottom: 'bottom-fantasy-skirt',
+        outerwear: 'outer-cloak',
+        footwear: 'feet-fantasy',
+        accessory: 'acc-choker',
+        blush: 0.15,
+        colors: {
+          hair: '#0e0c0d',
+          eyes: '#2a8aaa',
+          top: '#3d5c4a',
+          bottom: '#141214',
+          outerwear: '#2c4a6e',
+          footwear: '#8a6a2a',
+          accessory: '#c8d0d8',
+        },
+      },
+    },
+    {
+      id: 'evening',
+      name: 'Evening',
+      outfit: {
+        hair: 'hair-bob',
+        top: 'top-crop',
+        bottom: 'bottom-leggings',
+        outerwear: 'outer-jacket',
+        footwear: 'feet-heels',
+        accessory: 'acc-capelet',
+        blush: 0.18,
+        colors: {
+          hair: '#0e0c0d',
+          eyes: '#2f8a5a',
+          top: '#6b2438',
+          bottom: '#141214',
+          outerwear: '#1a1520',
+          footwear: '#6b2438',
+          accessory: '#6b2438',
+        },
+      },
+    },
+  ],
+  lyra: [
+    {
+      id: 'signature',
+      name: 'Signature',
+      outfit: {
+        hair: 'hair-waves',
+        top: 'top-sundress',
+        bottom: 'bottom-fantasy-skirt',
+        outerwear: 'outer-shawl',
+        footwear: 'feet-heels',
+        accessory: 'acc-circlet',
+        blush: 0.5,
+        colors: {
+          hair: '#f4f0fa',
+          eyes: '#7a72d8',
+          top: '#d4c4f0',
+          bottom: '#f4ecf8',
+          outerwear: '#b8a8e8',
+          footwear: '#e8e0f4',
+          accessory: '#e0c35a',
+        },
+      },
+    },
+    {
+      id: 'cozy',
+      name: 'Cozy Casual',
+      outfit: {
+        hair: 'hair-waves',
+        top: 'top-sweater',
+        bottom: 'bottom-pleated',
+        outerwear: 'outer-none',
+        footwear: 'feet-sneakers',
+        accessory: 'acc-bow',
+        blush: 0.4,
+        colors: {
+          hair: '#d4c4a8',
+          eyes: '#6a68c8',
+          top: '#f2d6c9',
+          bottom: '#b4a7d6',
+          footwear: '#f6ebe3',
+          accessory: '#b4a7d6',
+        },
+      },
+    },
+    {
+      id: 'fantasy',
+      name: 'Fantasy',
+      outfit: {
+        hair: 'hair-braid-crown',
+        top: 'top-corset-gown',
+        bottom: 'bottom-fantasy-skirt',
+        outerwear: 'outer-cloak',
+        footwear: 'feet-fantasy',
+        accessory: 'acc-wings',
+        blush: 0.55,
+        colors: {
+          hair: '#e8e0f0',
+          eyes: '#a86898',
+          top: '#6b3a5a',
+          bottom: '#4a3a6e',
+          outerwear: '#4a3a6e',
+          footwear: '#e0c35a',
+          accessory: '#e8e0f8',
+        },
+      },
+    },
+    {
+      id: 'evening',
+      name: 'Evening',
+      outfit: {
+        hair: 'hair-waves',
+        top: 'top-sundress',
+        bottom: 'bottom-fantasy-skirt',
+        outerwear: 'outer-shawl',
+        footwear: 'feet-heels',
+        accessory: 'acc-choker',
+        blush: 0.48,
+        colors: {
+          hair: '#c8b8e8',
+          eyes: '#6a68c8',
+          top: '#9cb08d',
+          bottom: '#f2ece0',
+          outerwear: '#b4a7d6',
+          footwear: '#e098a8',
+          accessory: '#c8d0d8',
+        },
+      },
+    },
+  ],
+});
 
 /**
  * @param {string} category
@@ -88,6 +395,13 @@ export function getItem(id) {
 }
 
 /**
+ * @param {string} characterId
+ */
+export function presetsForCharacter(characterId) {
+  return WARDROBE_PRESETS[characterId] ?? WARDROBE_PRESETS.clara;
+}
+
+/**
  * @typedef {{
  *   hair: string,
  *   top: string,
@@ -97,6 +411,7 @@ export function getItem(id) {
  *   accessory: string,
  *   colors: Record<string, string>,
  *   finishes: Record<string, string>,
+ *   blush?: number,
  * }} Outfit
  */
 
@@ -113,87 +428,38 @@ export function defaultOutfit() {
     accessory: 'acc-none',
     colors: {},
     finishes: {},
+    blush: 0.2,
   };
 }
 
 /**
- * Default outfits per character personality.
  * @param {'clara'|'sera'|'lyra'} id
  * @returns {Outfit}
  */
 export function starterOutfit(id) {
-  // Locked to approved look-dev sheets (Clara / Sera / Lyra).
-  if (id === 'clara') {
-    return {
-      hair: 'hair-ponytail',
-      top: 'top-crop',
-      bottom: 'bottom-pleated',
-      outerwear: 'outer-none',
-      footwear: 'feet-boots',
-      accessory: 'acc-bow',
-      colors: {
-        hair: '#4a2a18',
-        top: '#f0e4d4',
-        bottom: '#1e2f55',
-        outerwear: '#3a3238',
-        footwear: '#6b4434',
-        accessory: '#c45c3a',
-      },
-      finishes: { top: 'matte', bottom: 'matte', footwear: 'leather', accessory: 'silk' },
-    };
-  }
-  if (id === 'sera') {
-    return {
-      hair: 'hair-bob',
-      top: 'top-tunic',
-      bottom: 'bottom-leggings',
-      outerwear: 'outer-jacket',
-      footwear: 'feet-fantasy',
-      accessory: 'acc-earrings',
-      colors: {
-        hair: '#0e0c0d',
-        top: '#6b2438',
-        bottom: '#141214',
-        outerwear: '#2a282c',
-        footwear: '#2a2220',
-        accessory: '#c8d0d8',
-      },
-      finishes: {
-        top: 'silk',
-        bottom: 'leather',
-        outerwear: 'leather',
-        footwear: 'leather',
-        accessory: 'metallic',
-      },
-    };
-  }
-  return {
-    hair: 'hair-waves',
-    top: 'top-sundress',
-    bottom: 'bottom-fantasy-skirt',
-    outerwear: 'outer-shawl',
-    footwear: 'feet-heels',
-    accessory: 'acc-circlet',
-    colors: {
-      hair: '#d8d0c4',
-      top: '#9cb08d',
-      bottom: '#f2ece0',
-      outerwear: '#b4a7d6',
-      footwear: '#f0e8dc',
-      accessory: '#c8d0d8',
-    },
-    finishes: {
-      top: 'silk',
-      bottom: 'silk',
-      outerwear: 'silk',
-      footwear: 'matte',
-      accessory: 'metallic',
-    },
-  };
+  const presets = presetsForCharacter(id);
+  const sig = presets.find((p) => p.id === 'signature') ?? presets[0];
+  return validateOutfit({ ...defaultOutfit(), ...sig.outfit, colors: { ...sig.outfit.colors }, finishes: {} }).outfit;
 }
 
 /**
- * Validate / normalize an outfit object.
+ * Apply a named preset onto a full outfit.
+ * @param {string} characterId
+ * @param {string} presetId
+ */
+export function applyWardrobePreset(characterId, presetId) {
+  const preset = presetsForCharacter(characterId).find((p) => p.id === presetId);
+  if (!preset) return starterOutfit(characterId);
+  return validateOutfit({
+    ...defaultOutfit(),
+    ...preset.outfit,
+    colors: { ...(preset.outfit.colors ?? {}) },
+    finishes: { ...(preset.outfit.finishes ?? {}) },
+    blush: preset.outfit.blush,
+  }).outfit;
+}
+
+/**
  * @param {Partial<Outfit> | null | undefined} outfit
  * @returns {{ ok: boolean, outfit: Outfit, errors: string[] }}
  */
@@ -209,6 +475,7 @@ export function validateOutfit(outfit) {
     accessory: outfit?.accessory ?? base.accessory,
     colors: { ...(outfit?.colors ?? {}) },
     finishes: { ...(outfit?.finishes ?? {}) },
+    blush: typeof outfit?.blush === 'number' ? Math.min(1, Math.max(0, outfit.blush)) : base.blush,
   };
 
   for (const cat of CATEGORIES) {
@@ -230,13 +497,11 @@ export function validateOutfit(outfit) {
     }
   }
 
-  // Dresses hide bottom visually but keep selection valid
   return { ok: errors.length === 0, outfit: next, errors };
 }
 
 /**
- * Coordinated random outfit.
- * @param {() => number} [rng] 0–1
+ * @param {() => number} [rng]
  * @returns {Outfit}
  */
 export function surpriseOutfit(rng = Math.random) {
@@ -258,7 +523,9 @@ export function surpriseOutfit(rng = Math.random) {
   const footwear = byCat('footwear');
   const accessory = byCat('accessory');
 
-  const palette = fantasy ? COLOR_PALETTES.jewel : pick([COLOR_PALETTES.soft, COLOR_PALETTES.vivid, COLOR_PALETTES.neutrals]);
+  const palette = fantasy
+    ? COLOR_PALETTES.jewel
+    : pick([COLOR_PALETTES.soft, COLOR_PALETTES.vivid, COLOR_PALETTES.neutrals]);
   const hairColor = pick(COLOR_PALETTES.hair);
   const accent = pick(palette);
 
@@ -269,8 +536,10 @@ export function surpriseOutfit(rng = Math.random) {
     outerwear: outerwear.id,
     footwear: footwear.id,
     accessory: accessory.id,
+    blush: 0.15 + rng() * 0.45,
     colors: {
       hair: hairColor,
+      eyes: pick(COLOR_PALETTES.eyes),
       top: accent,
       bottom: pick(palette),
       outerwear: pick(palette),
@@ -290,7 +559,6 @@ export function surpriseOutfit(rng = Math.random) {
 }
 
 /**
- * Whether the top is a full dress (suppresses separate bottom mesh).
  * @param {Outfit} outfit
  */
 export function isDressOutfit(outfit) {

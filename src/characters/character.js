@@ -18,24 +18,39 @@ import {
   stepPull,
   leanFromPull,
   pullConfigForPersonality,
+  setHoldPose,
 } from '../core/ik.js';
-import { starterOutfit } from '../core/wardrobe-catalog.js';
+import { starterOutfit, getItem } from '../core/wardrobe-catalog.js';
 import { createSpring1D, impulse1D, stepSpring1D } from '../core/springs.js';
-import { applyLookdev, collectInteractables, LOOKDEV } from './lookdev.js';
+import { applyLookdev, collectInteractables, refineZone, LOOKDEV } from './lookdev.js';
+import { applyAccessory } from './accessories.js';
 
 /** Map our expression ids → VRM preset blend weights */
 const VRM_EXPR = {
-  neutral: { relaxed: 0.4 },
+  neutral: { relaxed: 0.35 },
   happy: { happy: 1 },
   amused: { happy: 0.65, relaxed: 0.25 },
   surprised: { surprised: 1 },
   flustered: { sad: 0.35, surprised: 0.25, aa: 0.15 },
   skeptical: { angry: 0.35, relaxed: 0.2 },
-  dizzy: { confused: 0, lookLeft: 0.4, lookRight: 0.0 },
+  dizzy: { lookLeft: 0.4, lookRight: 0.0 },
+  pout: { angry: 0.45, sad: 0.25 },
+  wink: { happy: 0.55, blinkLeft: 1 },
+  relaxed: { relaxed: 1 },
+};
+
+const LIMB_BONES = {
+  head: [VRMHumanBoneName.Head, VRMHumanBoneName.Neck],
+  hair: [VRMHumanBoneName.Head],
+  face: [VRMHumanBoneName.Head],
+  hand: [VRMHumanBoneName.LeftHand, VRMHumanBoneName.LeftLowerArm, VRMHumanBoneName.LeftUpperArm],
+  arm: [VRMHumanBoneName.LeftUpperArm, VRMHumanBoneName.LeftLowerArm],
+  shoulder: [VRMHumanBoneName.LeftShoulder, VRMHumanBoneName.LeftUpperArm],
+  r_hand: [VRMHumanBoneName.RightHand, VRMHumanBoneName.RightLowerArm, VRMHumanBoneName.RightUpperArm],
+  r_arm: [VRMHumanBoneName.RightUpperArm, VRMHumanBoneName.RightLowerArm],
 };
 
 /**
- * Wrap a loaded VRM as a playable Maiden Studio character.
  * @param {'clara'|'sera'|'lyra'} id
  * @param {import('@pixiv/three-vrm').VRM} vrm
  * @param {object} [opts]
@@ -48,9 +63,8 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
   group.name = id;
   group.add(vrm.scene);
 
-  // Face -Z toward camera after rotateVRM0; slight ground offset
   vrm.scene.position.set(0, 0, 0);
-  vrm.scene.rotation.y = Math.PI; // face camera by default
+  vrm.scene.rotation.y = Math.PI;
 
   const lookTarget = new THREE.Object3D();
   group.add(lookTarget);
@@ -59,7 +73,13 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
   }
 
   const outfit = opts.outfit ?? starterOutfit(id);
-  applyLookdev(vrm, id, outfit);
+  applyLookdev(vrm, id, outfit, { blush: outfit.blush });
+  applyAccessory(
+    vrm,
+    outfit.accessory,
+    outfit.colors?.accessory ?? '#c45c5c',
+    outfit.finishes?.accessory ?? getItem(outfit.accessory)?.defaultFinish ?? 'silk',
+  );
 
   /** @type {any} */
   const character = {
@@ -76,9 +96,12 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     poseBlend: createPoseBlend(opts.pose ?? 'relaxed'),
     pull: createPullState({
       origin: { x: 0, y: 1.2, z: 0 },
+      holdPose: Boolean(opts.holdPose),
       ...pullConfigForPersonality(id),
     }),
     recoil: createSpring1D({ stiffness: 140, damping: 16 }),
+    headTilt: createSpring1D({ stiffness: 90, damping: 12 }),
+    blushBoost: 0,
     spinVel: 0,
     dizzyUntil: 0,
     blinkTimer: 1.5 + Math.random() * 2,
@@ -88,12 +111,14 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     time: 0,
     bindQuats: captureBindPose(vrm),
     _exprWeights: {},
+    limbOffsets: {},
   };
 
-  // Soft resting bias (avoid full "happy" which closes eyes on many VRoids)
   character.expression.defaultExpression = 'neutral';
   if (id === 'sera') {
     character.expression.defaultExpression = 'skeptical';
+  } else if (id === 'lyra') {
+    character.expression.defaultExpression = 'relaxed';
   }
 
   return character;
@@ -118,7 +143,34 @@ function captureBindPose(vrm) {
  */
 export function setCharacterOutfit(character, outfit) {
   character.outfit = outfit;
-  applyLookdev(character.vrm, character.id, outfit);
+  applyLookdev(character.vrm, character.id, outfit, { blush: outfit.blush });
+  applyAccessory(
+    character.vrm,
+    outfit.accessory,
+    outfit.colors?.accessory ?? '#c45c5c',
+    outfit.finishes?.accessory ?? getItem(outfit.accessory)?.defaultFinish ?? 'silk',
+  );
+  character.interactables = collectInteractables(character.vrm);
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {number} blush 0–1
+ */
+export function setCharacterBlush(character, blush) {
+  character.outfit = { ...character.outfit, blush };
+  applyLookdev(character.vrm, character.id, character.outfit, { blush });
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {boolean} hold
+ */
+export function setCharacterHoldPose(character, hold) {
+  character.pull = setHoldPose(character.pull, hold);
+  if (!hold) {
+    character.limbOffsets = {};
+  }
 }
 
 /**
@@ -134,6 +186,7 @@ export function updateCharacter(character, dt, ctx = {}) {
 
   character.mood = stepMood(character.mood, dt);
   character.expression = stepExpression(character.expression, now, dt);
+  character.blushBoost = Math.max(0, character.blushBoost - dt * 0.35);
 
   if (now < character.dizzyUntil) {
     character.expression = triggerExpression(
@@ -144,7 +197,6 @@ export function updateCharacter(character, dt, ctx = {}) {
     );
   }
 
-  // Blink
   character.blinkTimer -= dt;
   let blink = 0;
   if (character.blinkTimer < 0.12 && character.blinkTimer > 0) {
@@ -154,10 +206,8 @@ export function updateCharacter(character, dt, ctx = {}) {
     character.blinkTimer = 2.4 + Math.random() * 3.2;
   }
 
-  // Drive VRM expression manager
   applyVrmExpressions(character, blink);
 
-  // Gaze — lookAt target in front of face toward pointer
   if (ctx.pointerNDC && character.lookTarget) {
     const head = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.Head);
     const headPos = new THREE.Vector3();
@@ -169,11 +219,9 @@ export function updateCharacter(character, dt, ctx = {}) {
     );
   }
 
-  // Pose blend → humanoid bones
   character.poseBlend = stepPoseBlend(character.poseBlend, dt);
   const joints = samplePose(character.poseBlend);
 
-  // Idle breath / sway
   const t = character.time;
   const breath = Math.sin(t * 1.7) * 0.012 * idle.breath;
   const bounce = Math.abs(Math.sin(t * 2.2)) * 0.008 * idle.bounce;
@@ -183,7 +231,6 @@ export function updateCharacter(character, dt, ctx = {}) {
   joints.spine = addJoint(joints.spine, { y: sway, x: breath });
   joints.pelvis = addJoint(joints.pelvis, { y: sway * 0.35 });
 
-  // Pull lean
   character.pull = stepPull(character.pull, dt);
   const lean = leanFromPull(character.pull);
   joints.spine = addJoint(joints.spine, { x: lean.pitch * 0.55, y: lean.yaw * 0.65, z: lean.roll * 0.35 });
@@ -191,12 +238,17 @@ export function updateCharacter(character, dt, ctx = {}) {
   joints.neck = addJoint(joints.neck, { x: lean.pitch * 0.2, y: lean.yaw * 0.45 });
   joints.head = addJoint(joints.head, { x: lean.pitch * 0.15, y: lean.yaw * 0.3 });
 
-  // Recoil
-  character.recoil = stepSpring1D(character.recoil, dt);
-  joints.spine = addJoint(joints.spine, { x: character.recoil.pos * 0.12 });
-  joints.head = addJoint(joints.head, { x: -character.recoil.pos * 0.06 });
+  // Limb-specific pull offsets
+  applyLimbOffsets(joints, character);
 
-  // Flustered hand raise
+  character.recoil = stepSpring1D(character.recoil, dt);
+  character.headTilt = stepSpring1D(character.headTilt, dt);
+  joints.spine = addJoint(joints.spine, { x: character.recoil.pos * 0.12, y: character.recoil.pos * 0.04 });
+  joints.head = addJoint(joints.head, {
+    x: -character.recoil.pos * 0.06 + character.headTilt.pos * 0.15,
+    y: character.headTilt.pos * 0.35,
+  });
+
   const params = faceParamsFromWeights(character.expression.weights);
   if ((params.handRaise ?? 0) > 0.05) {
     joints.l_upperArm = addJoint(joints.l_upperArm, {
@@ -209,7 +261,6 @@ export function updateCharacter(character, dt, ctx = {}) {
 
   applyHumanoidPose(character, joints);
 
-  // Root motion
   character.group.position.x = character.worldOffset.x;
   character.group.position.z = character.worldOffset.z;
   character.group.position.y = bounce;
@@ -224,17 +275,58 @@ export function updateCharacter(character, dt, ctx = {}) {
   if (character.poseBlend.spin && character.poseBlend.t < 1) {
     character.facing += dt * 6.5;
   }
-  // scene already rotated π; facing adds spin
   character.group.rotation.y = character.facing;
 
-  // Spring bones + expressions + lookAt
+  // Live blush emissive boost from tactile reactions
+  if (character.blushBoost > 0.01) {
+    applyLookdev(character.vrm, character.id, character.outfit, {
+      blush: (character.outfit.blush ?? 0.2) + character.blushBoost * 0.5,
+    });
+  }
+
   vrm.update(dt);
 }
 
-/**
- * @param {ReturnType<typeof createCharacterFromVRM>} character
- * @param {number} blink
- */
+function applyLimbOffsets(joints, character) {
+  const pull = character.pull;
+  if (!pull.limb && !Object.keys(character.limbOffsets).length) return;
+
+  const dx = pull.current.x - pull.origin.x;
+  const dy = pull.current.y - pull.origin.y;
+  const dz = pull.current.z - pull.origin.z;
+
+  if (pull.limb === 'head' || pull.limb === 'hair' || pull.limb === 'face') {
+    joints.head = addJoint(joints.head, { x: -dy * 1.2, y: dx * 1.4, z: dz * 0.4 });
+    joints.neck = addJoint(joints.neck, { x: -dy * 0.6, y: dx * 0.7 });
+  } else if (pull.limb === 'hand' || pull.limb === 'arm' || pull.limb === 'shoulder') {
+    const side = pull.limbSide === 'right' ? 'r' : 'l';
+    joints[`${side}_upperArm`] = addJoint(joints[`${side}_upperArm`], {
+      x: -dy * 1.6 - 0.2,
+      z: (side === 'l' ? 1 : -1) * (0.4 + dx * 1.2),
+      y: dx * 0.5,
+    });
+    joints[`${side}_lowerArm`] = addJoint(joints[`${side}_lowerArm`], { x: -dy * 0.8 });
+    joints[`${side}_hand`] = addJoint(joints[`${side}_hand`], { x: dx * 0.3, y: dy * 0.2 });
+  }
+
+  // Persist held sculpt offsets
+  if (pull.holdPose && !pull.grabPoint && pull.limb) {
+    character.limbOffsets[pull.limb] = { dx, dy, dz, side: pull.limbSide };
+  }
+  for (const [limb, off] of Object.entries(character.limbOffsets)) {
+    if (pull.grabPoint && pull.limb === limb) continue;
+    if (limb === 'head' || limb === 'hair' || limb === 'face') {
+      joints.head = addJoint(joints.head, { x: -off.dy * 1.2, y: off.dx * 1.4 });
+    } else {
+      const side = off.side === 'right' ? 'r' : 'l';
+      joints[`${side}_upperArm`] = addJoint(joints[`${side}_upperArm`], {
+        x: -off.dy * 1.6,
+        z: (side === 'l' ? 1 : -1) * (0.4 + off.dx * 1.2),
+      });
+    }
+  }
+}
+
 function applyVrmExpressions(character, blink) {
   const mgr = character.vrm.expressionManager;
   if (!mgr) return;
@@ -263,19 +355,22 @@ function applyVrmExpressions(character, blink) {
     }
   }
 
-  // Dizzy oscillation
   if ((weights.dizzy ?? 0) > 0.2) {
     const w = Math.sin(character.time * 8) * 0.5 + 0.5;
     target.lookLeft = w * weights.dizzy;
     target.lookRight = (1 - w) * weights.dizzy;
   }
 
-  // Soft resting smile for Clara — keep eyes open (low happy weight)
+  // Headpat: soft closed-eye smile
+  if ((weights.happy ?? 0) > 0.6 && character.blushBoost > 0.2) {
+    target.blink = Math.max(target.blink, 0.35 * character.blushBoost);
+  }
+
   if (character.id === 'clara') {
     target.happy = Math.max(target.happy, 0.12);
-    target.relaxed = Math.max(target.relaxed, 0.35);
+    target.relaxed = Math.max(target.relaxed, 0.3);
   } else if (character.id === 'lyra') {
-    target.relaxed = Math.max(target.relaxed, 0.25);
+    target.relaxed = Math.max(target.relaxed, 0.28);
   }
 
   for (const [name, value] of Object.entries(target)) {
@@ -285,16 +380,11 @@ function applyVrmExpressions(character, blink) {
     try {
       mgr.setValue(name, next);
     } catch {
-      /* preset may be missing on some VRMs */
+      /* missing preset */
     }
   }
 }
 
-/**
- * Map our joint pose keys → VRM humanoid bones.
- * @param {ReturnType<typeof createCharacterFromVRM>} character
- * @param {Record<string, { x?: number, y?: number, z?: number }>} joints
- */
 function applyHumanoidPose(character, joints) {
   const map = {
     pelvis: VRMHumanBoneName.Hips,
@@ -327,7 +417,6 @@ function applyHumanoidPose(character, joints) {
     const bind = character.bindQuats[boneName];
     if (!node || !bind) continue;
     const j = joints[key] ?? {};
-    // VRM bone axes differ; apply as local additive euler in ZXY-ish order
     euler.set(j.x ?? 0, j.y ?? 0, j.z ?? 0, 'XYZ');
     q.setFromEuler(euler);
     node.quaternion.copy(bind).multiply(q);
@@ -343,27 +432,75 @@ function addJoint(base, extra) {
 }
 
 /**
+ * Zone-aware tactile poke / pat / tickle.
  * @param {ReturnType<typeof createCharacterFromVRM>} character
  * @param {string} zone
  * @param {number} now
+ * @param {THREE.Vector3} [hitPoint]
  */
-export function pokeCharacter(character, zone, now) {
-  const expr = expressionForPoke(zone, character.id);
-  character.expression = triggerExpression(character.expression, expr, now, 1.6);
+export function pokeCharacter(character, zone, now, hitPoint = null) {
+  let z = zone;
+  if (hitPoint) {
+    z = refineZone(zone, hitPoint, character.group);
+  }
+
+  const expr = expressionForPoke(z, character.id);
+  character.expression = triggerExpression(character.expression, expr, now, 1.8);
   const strength = character.personality.poke.recoil;
-  character.recoil = impulse1D(character.recoil, 2.8 * strength);
+
+  if (z === 'hair' || z === 'head') {
+    // Headpat — happy closed-eye smile, tilt toward pointer, blush, hair sway
+    character.expression = triggerExpression(character.expression, 'happy', now, 2.0);
+    character.headTilt = impulse1D(character.headTilt, 1.6 * (Math.random() > 0.5 ? 1 : -1));
+    character.blushBoost = Math.min(1, character.blushBoost + 0.55);
+    character.recoil = impulse1D(character.recoil, 0.6 * strength);
+  } else if (z === 'face' || z === 'cheek') {
+    // Cheek poke — surprised / pout + blush + recoil
+    const faceExpr = character.id === 'sera' ? 'skeptical' : Math.random() > 0.45 ? 'surprised' : 'pout';
+    character.expression = triggerExpression(character.expression, faceExpr, now, 1.5);
+    character.blushBoost = Math.min(1, character.blushBoost + 0.4);
+    character.recoil = impulse1D(character.recoil, 2.2 * strength);
+    character.headTilt = impulse1D(character.headTilt, -1.2);
+  } else if (z === 'torso' || z === 'shoulder' || z === 'waist' || z === 'skirt') {
+    // Playful flinch / giggle twist
+    character.expression = triggerExpression(
+      character.expression,
+      character.id === 'sera' ? 'skeptical' : 'amused',
+      now,
+      1.4,
+    );
+    character.recoil = impulse1D(character.recoil, 3.2 * strength * (Math.random() > 0.5 ? 1 : -1));
+    character.blushBoost = Math.min(1, character.blushBoost + 0.25);
+  } else {
+    character.recoil = impulse1D(character.recoil, 2.8 * strength);
+  }
+
   character.mood = applyMoodEvent(character.mood, character.id, 'poke', now);
 
-  // Nudge spring bones by briefly offsetting hips/chest — spring bones follow
+  // Nudge spring bones
   const chest = character.vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.Chest);
   if (chest) {
-    chest.rotation.x += 0.04 * strength * (Math.random() > 0.5 ? 1 : -1);
+    chest.rotation.x += 0.05 * strength * (Math.random() > 0.5 ? 1 : -1);
+    chest.rotation.y += 0.03 * strength * (Math.random() > 0.5 ? 1 : -1);
   }
+  const head = character.vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.Head);
+  if (head && (z === 'hair' || z === 'head' || z === 'face')) {
+    head.rotation.z += 0.04 * (Math.random() > 0.5 ? 1 : -1);
+  }
+
   return expr;
 }
 
-export function startPullCharacter(character, worldPoint, now) {
-  character.pull = beginPull(character.pull, worldPoint);
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {THREE.Vector3} worldPoint
+ * @param {number} now
+ * @param {string} [zone]
+ * @param {'left'|'right'} [side]
+ */
+export function startPullCharacter(character, worldPoint, now, zone = 'arm', side = 'left') {
+  character.pull = beginPull(character.pull, worldPoint, zone);
+  character.pull.limbSide = side;
   const expr = character.id === 'sera' ? 'skeptical' : character.id === 'lyra' ? 'flustered' : 'surprised';
   character.expression = triggerExpression(character.expression, expr, now, 0.8);
   character.mood = applyMoodEvent(character.mood, character.id, 'pull', now);
@@ -384,21 +521,36 @@ export function setCharacterPose(character, poseId, now) {
   character.mood = applyMoodEvent(character.mood, character.id, event, now);
   if (poseId === 'twirl') {
     character.expression = triggerExpression(character.expression, 'happy', now, 1.5);
-  } else if (poseId === 'shy') {
+  } else if (poseId === 'shy' || poseId === 'curtsy') {
     character.expression = triggerExpression(character.expression, 'flustered', now, 1.2);
-  } else if (poseId === 'confident' || poseId === 'showcase') {
+  } else if (poseId === 'confident' || poseId === 'showcase' || poseId === 'wave') {
     character.expression = triggerExpression(
       character.expression,
       character.id === 'sera' ? 'amused' : 'happy',
       now,
       1.2,
     );
+  } else if (poseId === 'stretch') {
+    character.expression = triggerExpression(character.expression, 'relaxed', now, 1.0);
+  } else if (poseId === 'cozy') {
+    character.expression = triggerExpression(character.expression, 'happy', now, 1.2);
   }
 }
 
-// Back-compat stub (tests / old imports)
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {string} expressionId
+ * @param {number} now
+ */
+export function setCharacterExpression(character, expressionId, now) {
+  character.expression = triggerExpression(character.expression, expressionId, now, 4.5);
+  if (expressionId === 'flustered') {
+    character.blushBoost = Math.min(1, character.blushBoost + 0.6);
+  }
+}
+
 export function createCharacter() {
   throw new Error('Use createCharacterFromVRM with a loaded VRM');
 }
 
-export { LOOKDEV };
+export { LOOKDEV, LIMB_BONES };

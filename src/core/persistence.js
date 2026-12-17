@@ -5,10 +5,17 @@
 import { starterOutfit, validateOutfit } from './wardrobe-catalog.js';
 import { clampMood } from './mood.js';
 
-export const STORAGE_KEY = 'maiden-studio-v2-vrm';
-export const SCHEMA_VERSION = 3;
+export const STORAGE_KEY = 'maiden-studio-v3-sprint';
+export const SCHEMA_VERSION = 4;
 
 export const CHARACTER_IDS = Object.freeze(['clara', 'sera', 'lyra']);
+
+const BACKDROP_IDS = Object.freeze([
+  'warm-sunset',
+  'starlight',
+  'pastel-dressing',
+  'portrait',
+]);
 
 /**
  * @typedef {{
@@ -33,13 +40,12 @@ export function createDefaultSave() {
   return {
     version: SCHEMA_VERSION,
     activeCharacter: 'clara',
-    backdrop: 'cyclorama',
+    backdrop: 'portrait',
     characters,
   };
 }
 
 /**
- * Normalize arbitrary parsed JSON into SaveData.
  * @param {unknown} raw
  * @returns {{ ok: boolean, data: SaveData, errors: string[] }}
  */
@@ -65,9 +71,15 @@ export function deserializeSave(raw) {
     errors.push(`Unknown character ${obj.activeCharacter}`);
   }
 
-  const backdrops = ['warm-loft', 'moonlit', 'cyclorama'];
-  if (backdrops.includes(obj.backdrop)) {
-    data.backdrop = obj.backdrop;
+  // Migrate old backdrop ids
+  const backdropMap = {
+    'warm-loft': 'warm-sunset',
+    moonlit: 'starlight',
+    cyclorama: 'portrait',
+  };
+  const rawBackdrop = backdropMap[obj.backdrop] ?? obj.backdrop;
+  if (BACKDROP_IDS.includes(rawBackdrop)) {
+    data.backdrop = rawBackdrop;
   }
 
   if (obj.characters && typeof obj.characters === 'object') {
@@ -94,14 +106,13 @@ export function serializeSave(data) {
 }
 
 /**
- * Adapter around a Storage-like object.
  * @param {Pick<Storage, 'getItem'|'setItem'|'removeItem'>} storage
  */
 export function createPersistence(storage) {
   return {
     load() {
       try {
-        const raw = storage.getItem(STORAGE_KEY);
+        const raw = storage.getItem(STORAGE_KEY) ?? storage.getItem('maiden-studio-v2-vrm');
         if (!raw) return createDefaultSave();
         return deserializeSave(JSON.parse(raw)).data;
       } catch {

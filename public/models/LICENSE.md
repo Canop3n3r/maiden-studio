@@ -3,7 +3,7 @@
 Bundled VRM assets are used under their respective licenses. They are vendored
 locally under `public/models/` (no runtime hotlinking).
 
-## AvatarSample_A / AvatarSample_B / AvatarSample_C
+## AvatarSample_A / AvatarSample_B
 
 Source mirror: [madjin/vrm-samples](https://github.com/madjin/vrm-samples)  
 Official terms: [AvatarSample A〜Z (pixiv / VRoid)](https://vroid.pixiv.help/hc/en-us/articles/4402394424089)
@@ -13,12 +13,13 @@ Official terms: [AvatarSample A〜Z (pixiv / VRoid)](https://vroid.pixiv.help/hc
 - **Not CC0** — do not re-license the original sample data as CC0
 - Credit is not required
 
-## Sendagaya_Shibu_CC0.vrm (β Ver AvatarSample_1)
+## HairSample_Female_CC0.vrm
 
-Source mirror: [madjin/vrm-samples](https://github.com/madjin/vrm-samples)  
-Official terms: [β Ver AvatarSample_1](https://vroid.pixiv.help/hc/en-us/articles/360012381793)
+Source mirror: [madjin/vrm-samples `vroid/beta`](https://github.com/madjin/vrm-samples/tree/master/vroid/beta)  
+Official terms: [VRoid Studio sample models / CC0](https://vroid.pixiv.help/hc/en-us/articles/4402614652569)
 
 - **CC0** — copyright waived by pixiv Inc. to the extent possible under law
+- Female silhouette with long stylized hair (used for Lyra)
 
 ## Mapping in Maiden Studio
 
@@ -26,7 +27,7 @@ Official terms: [β Ver AvatarSample_1](https://vroid.pixiv.help/hc/en-us/articl
 |-----------|------|-------|
 | Clara | `AvatarSample_A.vrm` | Warm playful look-dev tint + expressions |
 | Sera | `AvatarSample_B.vrm` | Cool composed look-dev tint + expressions |
-| Lyra | `AvatarSample_C.vrm` | Soft dreamy look-dev tint + expressions |
+| Lyra | `HairSample_Female_CC0.vrm` | Dreamy silver-blonde / lavender CC0 female |
 
-Runtime material tinting customizes hair / skin / clothing colors to match the
-approved look-dev sheets without redistributing re-exported binary clones.
+Runtime material tinting + bone-attached accessories customize each cast member
+without redistributing re-exported binary clones.

@@ -15,6 +15,8 @@
  *   returnStiffness: number,
  *   returnDamping: number,
  *   velocity: Vec3,
+ *   holdPose: boolean,
+ *   limb: string | null,
  * }} PullState
  */
 
@@ -34,6 +36,8 @@ export function createPullState(opts = {}) {
     returnStiffness: opts.returnStiffness ?? 70,
     returnDamping: opts.returnDamping ?? 14,
     velocity: opts.velocity ? { ...opts.velocity } : { x: 0, y: 0, z: 0 },
+    holdPose: Boolean(opts.holdPose),
+    limb: opts.limb ?? null,
   };
 }
 
@@ -79,10 +83,11 @@ export function resistBlend(current, desired, resistance, follow) {
  * Begin a grab toward world-space point.
  * @param {PullState} state
  * @param {Vec3} worldPoint
+ * @param {string | null} [limb]
  * @returns {PullState}
  */
-export function beginPull(state, worldPoint) {
-  return { ...state, grabPoint: { ...worldPoint } };
+export function beginPull(state, worldPoint, limb = null) {
+  return { ...state, grabPoint: { ...worldPoint }, limb: limb ?? state.limb };
 }
 
 /**
@@ -97,12 +102,34 @@ export function updatePullTarget(state, worldPoint) {
 }
 
 /**
- * Release grab — spring return begins.
+ * Release grab — spring return begins (unless holdPose).
  * @param {PullState} state
  * @returns {PullState}
  */
 export function endPull(state) {
-  return { ...state, grabPoint: null };
+  if (state.holdPose) {
+    // Freeze at current offset as a sculpted pose
+    return {
+      ...state,
+      grabPoint: null,
+      origin: { ...state.current },
+      velocity: { x: 0, y: 0, z: 0 },
+    };
+  }
+  return { ...state, grabPoint: null, limb: null };
+}
+
+/**
+ * @param {PullState} state
+ * @param {boolean} hold
+ */
+export function setHoldPose(state, hold) {
+  if (hold) return { ...state, holdPose: true };
+  return {
+    ...state,
+    holdPose: false,
+    origin: { x: 0, y: state.origin.y, z: 0 },
+  };
 }
 
 /**

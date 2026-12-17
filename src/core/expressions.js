@@ -10,6 +10,19 @@ export const EXPRESSIONS = Object.freeze([
   'flustered',
   'skeptical',
   'dizzy',
+  'pout',
+  'wink',
+  'relaxed',
+]);
+
+/** Direct expression pills shown in the Pose tab. */
+export const EXPRESSION_PILLS = Object.freeze([
+  { id: 'happy', name: 'Happy' },
+  { id: 'flustered', name: 'Blush / Shy' },
+  { id: 'surprised', name: 'Surprised' },
+  { id: 'wink', name: 'Wink' },
+  { id: 'pout', name: 'Pout' },
+  { id: 'relaxed', name: 'Relaxed' },
 ]);
 
 /**
@@ -36,7 +49,6 @@ export function createExpressionState(defaultExpression = 'neutral') {
 }
 
 /**
- * Trigger an expression for a duration (seconds from now via clock).
  * @param {ExpressionState} state
  * @param {string} expression
  * @param {number} now
@@ -53,7 +65,6 @@ export function triggerExpression(state, expression, now, holdSeconds = 1.4) {
 }
 
 /**
- * Softmax-ish blend toward current expression.
  * @param {ExpressionState} state
  * @param {number} now
  * @param {number} dt
@@ -76,44 +87,53 @@ export function stepExpression(state, now, dt, blendSpeed = 6) {
 }
 
 /**
- * Map poke zone + personality → preferred expression.
+ * Zone-aware poke → expression (personality flavored).
  * @param {string} zone
  * @param {'clara'|'sera'|'lyra'} personality
  * @returns {string}
  */
 export function expressionForPoke(zone, personality) {
-  const faceZones = new Set(['head', 'hair', 'face', 'cheek']);
-  if (personality === 'clara') {
-    if (faceZones.has(zone)) return 'happy';
-    if (zone === 'waist' || zone === 'skirt') return 'amused';
+  if (zone === 'hair' || zone === 'head') {
+    if (personality === 'sera') return 'amused';
+    return 'happy';
+  }
+  if (zone === 'face' || zone === 'cheek') {
+    if (personality === 'sera') return 'skeptical';
+    if (personality === 'lyra') return 'flustered';
     return 'surprised';
   }
-  if (personality === 'sera') {
-    if (faceZones.has(zone)) return 'skeptical';
-    if (zone === 'hand' || zone === 'arm') return 'amused';
-    return 'skeptical';
+  if (zone === 'waist' || zone === 'skirt') {
+    if (personality === 'sera') return 'skeptical';
+    return 'amused';
   }
-  // lyra
-  if (faceZones.has(zone)) return 'flustered';
-  if (zone === 'hand' || zone === 'arm') return 'happy';
-  return 'surprised';
+  if (zone === 'torso' || zone === 'shoulder') {
+    if (personality === 'clara') return 'amused';
+    if (personality === 'sera') return 'skeptical';
+    return 'surprised';
+  }
+  if (zone === 'hand' || zone === 'arm') {
+    if (personality === 'sera') return 'amused';
+    return 'happy';
+  }
+  return personality === 'sera' ? 'skeptical' : 'surprised';
 }
 
 /**
- * Derive mesh-friendly face params from blend weights.
  * @param {Record<string, number>} weights
  */
 export function faceParamsFromWeights(weights) {
   const g = (k) => weights[k] ?? 0;
   return {
-    smile: g('happy') * 0.85 + g('amused') * 0.55 + g('flustered') * 0.2 - g('skeptical') * 0.15,
-    browRaise: g('surprised') * 0.9 + g('happy') * 0.2 - g('skeptical') * 0.45,
-    browFurrow: g('skeptical') * 0.8 + g('dizzy') * 0.2,
+    smile: g('happy') * 0.85 + g('amused') * 0.55 + g('flustered') * 0.2 - g('skeptical') * 0.15 - g('pout') * 0.2,
+    browRaise: g('surprised') * 0.9 + g('happy') * 0.2 - g('skeptical') * 0.45 - g('pout') * 0.25,
+    browFurrow: g('skeptical') * 0.8 + g('dizzy') * 0.2 + g('pout') * 0.55,
     eyeWiden: g('surprised') * 0.75 + g('dizzy') * 0.35 - g('skeptical') * 0.1,
-    eyeSquint: g('amused') * 0.55 + g('happy') * 0.25,
-    blush: g('flustered') * 1 + g('happy') * 0.15 + g('dizzy') * 0.25,
+    eyeSquint: g('amused') * 0.55 + g('happy') * 0.25 + g('wink') * 0.4,
+    blush: g('flustered') * 1 + g('happy') * 0.15 + g('dizzy') * 0.25 + g('pout') * 0.35,
     dizzySpin: g('dizzy'),
-    headTurn: g('flustered') * 0.35 - g('skeptical') * 0.12,
+    headTurn: g('flustered') * 0.35 - g('skeptical') * 0.12 + g('wink') * 0.15,
     handRaise: g('flustered') * 0.7,
+    wink: g('wink'),
+    pout: g('pout'),
   };
 }

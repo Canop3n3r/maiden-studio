@@ -1,6 +1,12 @@
 import { PERSONALITIES } from '../core/personalities.js';
-import { CATEGORIES, COLOR_PALETTES, FINISHES, itemsByCategory, getItem } from '../core/wardrobe-catalog.js';
+import {
+  COLOR_PALETTES,
+  RECOLOR_CHANNELS,
+  itemsByCategory,
+  presetsForCharacter,
+} from '../core/wardrobe-catalog.js';
 import { POSES } from '../core/poses.js';
+import { EXPRESSION_PILLS } from '../core/expressions.js';
 import { BACKDROPS } from '../studio/scene.js';
 
 /**
@@ -11,19 +17,22 @@ export function createHUD(api) {
   const hud = document.getElementById('hud');
   const panel = document.getElementById('panel');
   const moodFill = document.getElementById('mood-fill');
+  const moodSlider = document.getElementById('mood-slider');
+  const blushSlider = document.getElementById('blush-slider');
   const characterList = document.getElementById('character-list');
-  const wardrobeCategories = document.getElementById('wardrobe-categories');
-  const wardrobeItems = document.getElementById('wardrobe-items');
+  const presetList = document.getElementById('preset-list');
+  const recolorChannels = document.getElementById('recolor-channels');
   const colorSwatches = document.getElementById('color-swatches');
-  const finishSwatches = document.getElementById('finish-swatches');
+  const accessoryList = document.getElementById('accessory-list');
   const poseList = document.getElementById('pose-list');
+  const expressionList = document.getElementById('expression-list');
   const backdropList = document.getElementById('backdrop-list');
+  const holdPoseToggle = document.getElementById('hold-pose-toggle');
 
   let activeTab = 'characters';
-  let wardrobeCategory = 'hair';
+  let recolorChannel = 'hair';
   let panelCollapsed = false;
 
-  // Tabs
   document.querySelectorAll('.tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       activeTab = tab.dataset.tab;
@@ -34,7 +43,6 @@ export function createHUD(api) {
     });
   });
 
-  // Mode buttons (exclude camera framing toggles)
   document.querySelectorAll('.mode-btn[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.mode-btn[data-mode]').forEach((b) => b.classList.toggle('active', b === btn));
@@ -42,7 +50,6 @@ export function createHUD(api) {
     });
   });
 
-  // Camera framing
   document.querySelectorAll('.camera-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.camera-btn').forEach((b) => b.classList.toggle('active', b === btn));
@@ -50,7 +57,6 @@ export function createHUD(api) {
     });
   });
 
-  // Hide / show HUD
   document.getElementById('btn-hide-hud').addEventListener('click', () => {
     hud.classList.add('hidden');
     document.getElementById('btn-show-hud').classList.remove('hidden');
@@ -60,7 +66,6 @@ export function createHUD(api) {
     document.getElementById('btn-show-hud').classList.add('hidden');
   });
 
-  // Mobile drawer
   const drawer = document.getElementById('btn-drawer');
   drawer.addEventListener('click', () => {
     panelCollapsed = !panelCollapsed;
@@ -68,7 +73,6 @@ export function createHUD(api) {
     drawer.classList.toggle('open', !panelCollapsed);
   });
 
-  // Characters
   function renderCharacters(activeId) {
     characterList.innerHTML = '';
     for (const p of PERSONALITIES) {
@@ -82,80 +86,97 @@ export function createHUD(api) {
   }
 
   function renderMood(value) {
-    moodFill.style.width = `${Math.max(0, Math.min(100, value))}%`;
+    const v = Math.max(0, Math.min(100, value));
+    moodFill.style.width = `${v}%`;
+    if (moodSlider && document.activeElement !== moodSlider) moodSlider.value = String(Math.round(v));
   }
 
-  // Wardrobe
-  const catLabels = {
-    hair: 'Hair',
-    top: 'Tops',
-    bottom: 'Bottoms',
-    outerwear: 'Outer',
-    footwear: 'Shoes',
-    accessory: 'Extras',
-  };
+  if (moodSlider) {
+    moodSlider.addEventListener('input', () => {
+      api.setMood?.(Number(moodSlider.value));
+      renderMood(Number(moodSlider.value));
+    });
+  }
 
-  function renderWardrobeCategories() {
-    wardrobeCategories.innerHTML = '';
-    for (const cat of CATEGORIES) {
+  if (blushSlider) {
+    blushSlider.addEventListener('input', () => {
+      api.setBlush?.(Number(blushSlider.value) / 100);
+    });
+  }
+
+  if (holdPoseToggle) {
+    holdPoseToggle.addEventListener('change', () => {
+      api.setHoldPose?.(holdPoseToggle.checked);
+    });
+  }
+
+  function renderPresets(characterId) {
+    if (!presetList) return;
+    presetList.innerHTML = '';
+    for (const preset of presetsForCharacter(characterId)) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `chip${cat === wardrobeCategory ? ' active' : ''}`;
-      btn.textContent = catLabels[cat] ?? cat;
+      btn.className = 'chip';
+      btn.textContent = preset.name;
+      btn.addEventListener('click', () => api.applyPreset?.(preset.id));
+      presetList.appendChild(btn);
+    }
+  }
+
+  function renderRecolorChannels() {
+    if (!recolorChannels) return;
+    recolorChannels.innerHTML = '';
+    for (const ch of RECOLOR_CHANNELS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `chip${ch.id === recolorChannel ? ' active' : ''}`;
+      btn.textContent = ch.label;
       btn.addEventListener('click', () => {
-        wardrobeCategory = cat;
-        renderWardrobeCategories();
-        renderWardrobeItems(api.getOutfit());
+        recolorChannel = ch.id;
+        renderRecolorChannels();
+        renderSwatches(api.getOutfit());
       });
-      wardrobeCategories.appendChild(btn);
+      recolorChannels.appendChild(btn);
     }
-  }
-
-  function renderWardrobeItems(outfit) {
-    wardrobeItems.innerHTML = '';
-    const items = itemsByCategory(wardrobeCategory);
-    for (const item of items) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `chip${outfit?.[wardrobeCategory] === item.id ? ' active' : ''}`;
-      btn.textContent = item.name;
-      btn.addEventListener('click', () => api.setWardrobeItem(wardrobeCategory, item.id));
-      wardrobeItems.appendChild(btn);
-    }
-    renderSwatches(outfit);
   }
 
   function renderSwatches(outfit) {
+    if (!colorSwatches) return;
     colorSwatches.innerHTML = '';
-    finishSwatches.innerHTML = '';
     if (!outfit) return;
 
-    const palette =
-      wardrobeCategory === 'hair'
-        ? COLOR_PALETTES.hair
-        : [...COLOR_PALETTES.soft, ...COLOR_PALETTES.jewel, ...COLOR_PALETTES.neutrals, ...COLOR_PALETTES.vivid];
+    let palette = COLOR_PALETTES.soft;
+    if (recolorChannel === 'hair') palette = COLOR_PALETTES.hair;
+    else if (recolorChannel === 'eyes') palette = COLOR_PALETTES.eyes;
+    else palette = [...COLOR_PALETTES.soft, ...COLOR_PALETTES.jewel, ...COLOR_PALETTES.neutrals, ...COLOR_PALETTES.vivid];
 
-    const currentColor = outfit.colors[wardrobeCategory] ?? getItem(outfit[wardrobeCategory])?.defaultColor;
+    const currentColor = outfit.colors?.[recolorChannel];
     for (const hex of palette) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `swatch${currentColor?.toLowerCase() === hex.toLowerCase() ? ' active' : ''}`;
       btn.style.background = hex;
       btn.title = hex;
-      btn.addEventListener('click', () => api.setWardrobeColor(wardrobeCategory, hex));
+      btn.addEventListener('click', () => api.setWardrobeColor(recolorChannel, hex));
       colorSwatches.appendChild(btn);
     }
 
-    if (wardrobeCategory === 'hair') return;
+    if (blushSlider && outfit.blush != null) {
+      blushSlider.value = String(Math.round(outfit.blush * 100));
+    }
+  }
 
-    const currentFinish = outfit.finishes[wardrobeCategory] ?? getItem(outfit[wardrobeCategory])?.defaultFinish ?? 'matte';
-    for (const finish of FINISHES) {
+  function renderAccessories(outfit) {
+    if (!accessoryList) return;
+    accessoryList.innerHTML = '';
+    const items = itemsByCategory('accessory');
+    for (const item of items) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `swatch finish${currentFinish === finish ? ' active' : ''}`;
-      btn.textContent = finish;
-      btn.addEventListener('click', () => api.setWardrobeFinish(wardrobeCategory, finish));
-      finishSwatches.appendChild(btn);
+      btn.className = `chip${outfit?.accessory === item.id ? ' active' : ''}`;
+      btn.textContent = item.name;
+      btn.addEventListener('click', () => api.setWardrobeItem('accessory', item.id));
+      accessoryList.appendChild(btn);
     }
   }
 
@@ -170,7 +191,6 @@ export function createHUD(api) {
     }, 900);
   });
 
-  // Poses
   function renderPoses(activeId) {
     poseList.innerHTML = '';
     for (const pose of POSES) {
@@ -183,7 +203,19 @@ export function createHUD(api) {
     }
   }
 
-  // Backdrops + camera presets
+  function renderExpressions(current) {
+    if (!expressionList) return;
+    expressionList.innerHTML = '';
+    for (const expr of EXPRESSION_PILLS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `chip${current === expr.id ? ' active' : ''}`;
+      btn.textContent = expr.name;
+      btn.addEventListener('click', () => api.setExpression?.(expr.id));
+      expressionList.appendChild(btn);
+    }
+  }
+
   function renderBackdrops(activeId) {
     backdropList.innerHTML = '';
     for (const b of BACKDROPS) {
@@ -202,6 +234,7 @@ export function createHUD(api) {
     cameraPresetList.innerHTML = '';
     for (const p of [
       { id: 'full', name: 'Full Body' },
+      { id: 'upper', name: 'Upper Body' },
       { id: 'face', name: 'Face Close-up' },
     ]) {
       const btn = document.createElement('button');
@@ -218,16 +251,18 @@ export function createHUD(api) {
     }
   }
 
-  // Initial paint
   renderCharacters(api.getActiveId());
   renderMood(api.getMood());
-  renderWardrobeCategories();
-  renderWardrobeItems(api.getOutfit());
+  renderPresets(api.getActiveId());
+  renderRecolorChannels();
+  renderSwatches(api.getOutfit());
+  renderAccessories(api.getOutfit());
   renderPoses(api.getPose());
+  renderExpressions(api.getExpression?.());
   renderBackdrops(api.getBackdrop());
   renderCameraPresets(api.getCameraPreset?.() ?? 'full');
+  if (holdPoseToggle) holdPoseToggle.checked = Boolean(api.getHoldPose?.());
 
-  // Collapse panel by default on narrow screens after first paint
   if (window.matchMedia('(max-width: 820px)').matches) {
     panelCollapsed = false;
     drawer.classList.add('open');
@@ -237,10 +272,14 @@ export function createHUD(api) {
     refresh() {
       renderCharacters(api.getActiveId());
       renderMood(api.getMood());
-      renderWardrobeItems(api.getOutfit());
+      renderPresets(api.getActiveId());
+      renderSwatches(api.getOutfit());
+      renderAccessories(api.getOutfit());
       renderPoses(api.getPose());
+      renderExpressions(api.getExpression?.());
       renderBackdrops(api.getBackdrop());
       renderCameraPresets(api.getCameraPreset?.() ?? 'full');
+      if (holdPoseToggle) holdPoseToggle.checked = Boolean(api.getHoldPose?.());
     },
     setMood(value) {
       renderMood(value);

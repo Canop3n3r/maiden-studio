@@ -25,7 +25,8 @@ describe('expressions', () => {
   });
 
   it('maps poke zones by personality', () => {
-    expect(expressionForPoke('face', 'clara')).toBe('happy');
+    expect(expressionForPoke('hair', 'clara')).toBe('happy');
+    expect(expressionForPoke('face', 'clara')).toBe('surprised');
     expect(expressionForPoke('face', 'sera')).toBe('skeptical');
     expect(expressionForPoke('face', 'lyra')).toBe('flustered');
   });

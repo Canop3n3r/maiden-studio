@@ -6,9 +6,11 @@ import {
   endPullCharacter,
 } from '../characters/character.js';
 import { applyMoodEvent } from '../core/mood.js';
+import { refineZone } from '../characters/lookdev.js';
 
 /**
- * Pointer modes: interact (poke/pull), orbit (camera), move (translate/spin character).
+ * Pointer modes: interact (poke/pull), orbit (camera), move (limb IK / translate / spin).
+ * Camera presets use damped orbit targets.
  */
 export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
   const raycaster = new THREE.Raycaster();
@@ -25,12 +27,41 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
   let lastY = 0;
   let downX = 0;
   let downY = 0;
-  let orbit = { theta: 0.12, phi: 1.28, radius: 2.85 };
-  let lookHeight = 1.05;
+  let orbit = { theta: 0.1, phi: 1.22, radius: 3.55 };
+  let lookHeight = 0.92;
+  /** Smooth camera targets */
+  let targetOrbit = { theta: 0.1, phi: 1.22, radius: 3.55 };
+  let targetLookHeight = 0.92;
   let pinchStartDist = 0;
   let lastTap = 0;
 
-  const PULL_ZONES = new Set(['hand', 'arm', 'head', 'hair', 'skirt', 'cloak', 'shoulder']);
+  const PULL_ZONES = new Set(['hand', 'arm', 'head', 'hair', 'face', 'shoulder', 'skirt']);
+
+  function cameraPresetsForAspect() {
+    const aspect = camera.aspect || 16 / 9;
+    const tall = aspect < 0.75; // mobile portrait
+    return {
+      full: {
+        // Mobile drawer covers ~bottom 40% — bias framing into the upper stage
+        radius: tall ? 5.55 : 4.35,
+        phi: tall ? 1.02 : 1.12,
+        theta: 0.05,
+        lookHeight: tall ? 1.08 : 0.95,
+      },
+      upper: {
+        radius: tall ? 2.7 : 2.25,
+        phi: 1.26,
+        theta: 0.05,
+        lookHeight: tall ? 1.28 : 1.32,
+      },
+      face: {
+        radius: tall ? 1.25 : 1.08,
+        phi: 1.33,
+        theta: 0.03,
+        lookHeight: 1.52,
+      },
+    };
+  }
 
   function setMode(next) {
     mode = next;
@@ -38,6 +69,15 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
 
   function getMode() {
     return mode;
+  }
+
+  function setCameraPreset(preset) {
+    const presets = cameraPresetsForAspect();
+    const p = presets[preset] ?? presets.full;
+    targetOrbit.radius = p.radius;
+    targetOrbit.phi = p.phi;
+    targetOrbit.theta = p.theta;
+    targetLookHeight = p.lookHeight;
   }
 
   function updatePointer(clientX, clientY) {
@@ -58,11 +98,18 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
     return hits[0] ?? null;
   }
 
-  function worldFromPointer() {
+  function inferSide(hit, character) {
+    if (!hit) return 'left';
+    const local = hit.point.clone();
+    character.group.worldToLocal(local);
+    return local.x >= 0 ? 'right' : 'left';
+  }
+
+  function worldFromPointer(anchorY = 1.15) {
     const character = getCharacter();
     const anchor = new THREE.Vector3(
       character?.group.position.x ?? 0,
-      1.15,
+      anchorY,
       character?.group.position.z ?? 0,
     );
     camera.getWorldDirection(camDir);
@@ -90,21 +137,37 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
       return;
     }
 
+    const hit = hitTest();
+    const now = performance.now() / 1000;
+
     if (mode === 'move') {
+      // Prefer limb / head pull when hitting those zones; else slide / spin
+      if (hit) {
+        let zone = hit.object.userData.zone || 'torso';
+        zone = refineZone(zone, hit.point, character.group);
+        if (PULL_ZONES.has(zone) || zone === 'face') {
+          dragKind = 'pull';
+          const side = inferSide(hit, character);
+          startPullCharacter(character, hit.point, now, zone, side);
+          onMoodChange?.();
+          return;
+        }
+      }
       dragKind = 'move';
       return;
     }
 
-    const hit = hitTest();
+    // Touch / interact mode
     if (hit) {
-      const zone = hit.object.userData.zone || 'torso';
-      const now = performance.now() / 1000;
-      if (PULL_ZONES.has(zone)) {
+      let zone = hit.object.userData.zone || 'torso';
+      zone = refineZone(zone, hit.point, character.group);
+      if (PULL_ZONES.has(zone) && (zone === 'hand' || zone === 'arm' || zone === 'shoulder' || zone === 'skirt')) {
         dragKind = 'pull';
-        startPullCharacter(character, hit.point, now);
+        const side = inferSide(hit, character);
+        startPullCharacter(character, hit.point, now, zone, side);
         onMoodChange?.();
       } else {
-        pokeCharacter(character, zone, now);
+        pokeCharacter(character, zone, now, hit.point);
         onMoodChange?.();
         dragging = false;
         dragKind = null;
@@ -127,20 +190,22 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
     if (!character) return;
 
     if (dragKind === 'pull') {
-      movePullCharacter(character, worldFromPointer());
+      const y = character.pull?.limb === 'head' || character.pull?.limb === 'hair' || character.pull?.limb === 'face'
+        ? 1.45
+        : 1.1;
+      movePullCharacter(character, worldFromPointer(y));
       return;
     }
 
     if (dragKind === 'orbit') {
-      orbit.theta -= dx * 0.005;
-      orbit.phi = Math.min(Math.PI * 0.48, Math.max(0.35, orbit.phi + dy * 0.004));
+      targetOrbit.theta -= dx * 0.005;
+      targetOrbit.phi = Math.min(Math.PI * 0.48, Math.max(0.35, targetOrbit.phi + dy * 0.004));
       return;
     }
 
     if (dragKind === 'move' || dragKind === 'spin') {
       const totalDx = e.clientX - downX;
       const totalDy = e.clientY - downY;
-      // Dominant horizontal gesture → spin; otherwise slide on floor
       if (Math.abs(totalDx) > Math.abs(totalDy) * 1.35 && Math.abs(totalDx) > 18) {
         dragKind = 'spin';
         character.spinVel += dx * 0.04;
@@ -182,7 +247,7 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
 
   function onWheel(e) {
     e.preventDefault();
-    orbit.radius = Math.min(5.5, Math.max(2.2, orbit.radius + e.deltaY * 0.002));
+    targetOrbit.radius = Math.min(5.8, Math.max(0.85, targetOrbit.radius + e.deltaY * 0.002));
   }
 
   function onTouchStart(e) {
@@ -197,7 +262,7 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
       const [a, b] = e.touches;
       const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
       if (pinchStartDist > 0) {
-        orbit.radius = Math.min(5.5, Math.max(2.2, orbit.radius + (pinchStartDist - dist) * 0.01));
+        targetOrbit.radius = Math.min(5.8, Math.max(0.85, targetOrbit.radius + (pinchStartDist - dist) * 0.01));
         pinchStartDist = dist;
       }
     }
@@ -227,23 +292,35 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
   canvas.addEventListener('touchmove', onTouchMove, { passive: true });
   canvas.addEventListener('click', onClick);
 
-  function updateCamera(target) {
+  function updateCamera(target, dt = 1 / 60) {
+    const damp = 1 - Math.exp(-8 * dt);
+    orbit.theta += (targetOrbit.theta - orbit.theta) * damp;
+    orbit.phi += (targetOrbit.phi - orbit.phi) * damp;
+    orbit.radius += (targetOrbit.radius - orbit.radius) * damp;
+    lookHeight += (targetLookHeight - lookHeight) * damp;
+
     const tx = target?.position.x ?? 0;
     const ty = lookHeight;
     const tz = target?.position.z ?? 0;
     const x = tx + Math.sin(orbit.theta) * Math.sin(orbit.phi) * orbit.radius;
-    const y = ty + Math.cos(orbit.phi) * orbit.radius * 0.75 + 0.15;
+    const y = ty + Math.cos(orbit.phi) * orbit.radius * 0.72 + 0.12;
     const z = tz + Math.cos(orbit.theta) * Math.sin(orbit.phi) * orbit.radius;
     camera.position.set(x, y, z);
     camera.lookAt(tx, ty, tz);
   }
 
+  // Seed current = target
+  Object.assign(orbit, targetOrbit);
+  lookHeight = targetLookHeight;
+
   const api = {
     setMode,
     getMode,
+    setCameraPreset,
     pointerNDC,
     updateCamera,
     orbit,
+    targetOrbit,
     dispose() {
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
@@ -259,6 +336,7 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
     get: () => lookHeight,
     set: (v) => {
       lookHeight = v;
+      targetLookHeight = v;
     },
   });
   return api;

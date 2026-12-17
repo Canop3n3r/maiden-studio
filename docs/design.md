@@ -57,9 +57,13 @@ These modules never import Three.js. Vitest covers them under `tests/`.
 | `character.js` | VRM wrapper: expressions, lookAt, spring bones, poke/pull, poses |
 | *(legacy)* `rig/face/body/hair/wardrobe-meshes` | Procedural mannequin path retired from runtime |
 
-**Models:** VRoid `AvatarSample_A/B/C` (permissive sample terms) + CC0 `Sendagaya_Shibu` available. See `public/models/LICENSE.md`.
+**Models (Sprint 3):** Clara → `AvatarSample_A`, Sera → `AvatarSample_B` (permissive sample terms); Lyra → CC0 `HairSample_Female_CC0.vrm` (long-hair female). See `public/models/LICENSE.md`.
 
-**Interact zones** derived from mesh names: `hair`, `face`, `hand`, `arm`, `skirt`, `leg`, `torso`.
+**Interact zones** derived from mesh names + hit height: `hair`, `face`, `hand`, `arm`, `shoulder`, `waist`, `skirt`, `leg`, `torso`.
+
+**Camera presets:** Full / Upper / Face with aspect-aware damped transitions.
+
+**Studio environments:** Warm Sunset Loft, Starlight Terrace, Soft Pastel Dressing Room, Portrait Studio (+ floating motes).
 
 ### `physics` (distributed)
 

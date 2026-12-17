@@ -1,6 +1,5 @@
 /**
  * Named pose targets as joint Euler offsets (radians) relative to bind pose.
- * Pure data — renderer slerps bones toward these.
  */
 
 /**
@@ -8,69 +7,92 @@
  * @typedef {{ id: string, name: string, joints: PoseJoints, spin?: boolean }} PoseDef
  */
 
+const ARMS_DOWN = {
+  l_shoulder: { z: 0.35, x: 0.08 },
+  r_shoulder: { z: -0.35, x: 0.08 },
+  l_upperArm: { x: 0.2, z: 1.15 },
+  r_upperArm: { x: 0.2, z: -1.15 },
+  l_lowerArm: { x: 0.15 },
+  r_lowerArm: { x: 0.15 },
+  l_hand: { x: 0.1 },
+  r_hand: { x: 0.1 },
+};
+
 /** @type {PoseDef[]} */
 export const POSES = Object.freeze([
   {
     id: 'relaxed',
-    name: 'Relaxed',
+    name: 'Natural Idle',
     joints: {
       spine: { x: 0.04 },
       chest: { x: -0.02 },
       neck: { x: 0.05 },
       head: { y: 0.08 },
-      // Stronger arm-down offsets — VRM samples often bind in T-pose
-      l_shoulder: { z: 0.35, x: 0.08 },
-      r_shoulder: { z: -0.35, x: 0.08 },
-      l_upperArm: { x: 0.2, z: 1.15 },
-      r_upperArm: { x: 0.2, z: -1.15 },
-      l_lowerArm: { x: 0.15 },
-      r_lowerArm: { x: 0.15 },
-      l_hand: { x: 0.1 },
-      r_hand: { x: 0.1 },
+      ...ARMS_DOWN,
       l_thigh: { x: -0.04 },
       r_thigh: { x: 0.02 },
     },
   },
   {
-    id: 'confident',
-    name: 'Confident',
+    id: 'wave',
+    name: 'Playful Wave',
     joints: {
-      pelvis: { y: 0.08 },
+      spine: { x: -0.04, y: -0.08 },
+      chest: { y: -0.1 },
+      neck: { y: -0.15 },
+      head: { y: -0.2, z: 0.05 },
+      l_shoulder: { z: 0.3, x: 0.05 },
+      r_shoulder: { z: -0.55, x: -0.4 },
+      r_upperArm: { x: -1.6, z: -0.3, y: 0.2 },
+      r_lowerArm: { x: -0.35 },
+      r_hand: { z: 0.4 },
+      l_upperArm: { x: 0.2, z: 1.0 },
+      l_lowerArm: { x: 0.12 },
+      weight: { x: -0.03 },
+    },
+  },
+  {
+    id: 'confident',
+    name: 'Confident Hip-Pop',
+    joints: {
+      pelvis: { y: 0.1, z: 0.06 },
       spine: { x: -0.06 },
       chest: { x: 0.08 },
       neck: { x: -0.04 },
       head: { y: -0.1, x: -0.05 },
-      l_shoulder: { z: 0.2 },
-      r_shoulder: { z: -0.35, x: -0.2 },
-      r_upperArm: { x: -0.9, z: -0.4 },
-      r_lowerArm: { x: -0.5 },
-      l_upperArm: { x: 0.2, z: 0.15 },
-      l_thigh: { x: -0.08 },
-      r_thigh: { x: 0.05 },
-      weight: { x: 0.04 },
+      l_shoulder: { z: 0.25 },
+      r_shoulder: { z: -0.4, x: -0.25 },
+      r_upperArm: { x: -0.95, z: -0.45 },
+      r_lowerArm: { x: -0.55 },
+      l_upperArm: { x: 0.25, z: 1.0 },
+      l_thigh: { x: -0.1 },
+      r_thigh: { x: 0.08 },
+      weight: { x: 0.05 },
     },
   },
   {
     id: 'shy',
-    name: 'Shy',
+    name: 'Shy Peace',
     joints: {
       spine: { x: 0.12 },
       chest: { x: 0.06 },
       neck: { x: 0.15, y: 0.25 },
       head: { y: 0.35, x: 0.12 },
       l_shoulder: { z: 0.35, x: 0.25 },
-      r_shoulder: { z: -0.15 },
+      r_shoulder: { z: -0.2 },
       l_upperArm: { x: -0.55, z: 0.45, y: 0.3 },
       l_lowerArm: { x: -0.8 },
       l_hand: { x: -0.2, y: 0.4 },
-      r_upperArm: { x: 0.25, z: -0.1 },
+      r_upperArm: { x: -0.9, z: -0.55, y: -0.2 },
+      r_lowerArm: { x: -0.4 },
+      r_hand: { z: 0.35, y: 0.2 },
       l_thigh: { x: 0.05, z: 0.06 },
       r_thigh: { x: 0.05, z: -0.06 },
     },
   },
   {
     id: 'twirl',
-    name: 'Twirl',
+    name: 'Twirl Spin',
     spin: true,
     joints: {
       pelvis: { y: 0 },
@@ -90,19 +112,64 @@ export const POSES = Object.freeze([
     },
   },
   {
-    id: 'wave',
-    name: 'Wave',
+    id: 'curtsy',
+    name: 'Elegant Curtsy',
     joints: {
-      spine: { x: -0.04, y: -0.08 },
-      chest: { y: -0.1 },
-      neck: { y: -0.15 },
-      head: { y: -0.2, z: 0.05 },
-      r_shoulder: { z: -0.55, x: -0.4 },
-      r_upperArm: { x: -1.6, z: -0.3, y: 0.2 },
-      r_lowerArm: { x: -0.35 },
-      r_hand: { z: 0.4 },
-      l_upperArm: { x: 0.2, z: 0.12 },
-      weight: { x: -0.03 },
+      pelvis: { y: 0.05 },
+      spine: { x: 0.18 },
+      chest: { x: 0.1 },
+      neck: { x: 0.2 },
+      head: { x: 0.15, y: 0.1 },
+      l_shoulder: { z: 0.4, x: 0.15 },
+      r_shoulder: { z: -0.4, x: 0.15 },
+      l_upperArm: { x: -0.4, z: 0.85 },
+      r_upperArm: { x: -0.4, z: -0.85 },
+      l_lowerArm: { x: -0.9 },
+      r_lowerArm: { x: -0.9 },
+      l_hand: { y: 0.3 },
+      r_hand: { y: -0.3 },
+      l_thigh: { x: 0.35, z: 0.12 },
+      r_thigh: { x: 0.15, z: -0.08 },
+      l_calf: { x: 0.55 },
+      r_calf: { x: 0.2 },
+    },
+  },
+  {
+    id: 'stretch',
+    name: 'Big Stretch',
+    joints: {
+      spine: { x: -0.15 },
+      chest: { x: 0.2 },
+      neck: { x: -0.25 },
+      head: { x: -0.15 },
+      l_shoulder: { z: 0.55, x: -0.45 },
+      r_shoulder: { z: -0.55, x: -0.45 },
+      l_upperArm: { x: -1.7, z: 0.25 },
+      r_upperArm: { x: -1.7, z: -0.25 },
+      l_lowerArm: { x: -0.15 },
+      r_lowerArm: { x: -0.15 },
+      l_thigh: { x: -0.05 },
+      r_thigh: { x: 0.08 },
+    },
+  },
+  {
+    id: 'cozy',
+    name: 'Cozy Sway',
+    joints: {
+      pelvis: { y: 0.06 },
+      spine: { x: 0.08, y: 0.1 },
+      chest: { x: 0.04, y: 0.08 },
+      neck: { x: 0.08, y: 0.12 },
+      head: { y: 0.18, x: 0.05 },
+      l_shoulder: { z: 0.4, x: 0.2 },
+      r_shoulder: { z: -0.25 },
+      l_upperArm: { x: -0.35, z: 0.9, y: 0.35 },
+      l_lowerArm: { x: -1.0 },
+      l_hand: { x: -0.15, y: 0.25 },
+      r_upperArm: { x: 0.25, z: -1.05 },
+      r_lowerArm: { x: 0.2 },
+      l_thigh: { x: 0.04, z: 0.05 },
+      r_thigh: { x: 0.02, z: -0.04 },
     },
   },
   {
@@ -136,7 +203,6 @@ export function getPose(id) {
 }
 
 /**
- * Linear interpolate two pose joint maps.
  * @param {PoseJoints} a
  * @param {PoseJoints} b
  * @param {number} t
@@ -159,7 +225,6 @@ export function lerpPoses(a, b, t) {
 }
 
 /**
- * Smoothstep blend factor.
  * @param {number} t
  */
 export function smoothstep(t) {
@@ -168,7 +233,6 @@ export function smoothstep(t) {
 }
 
 /**
- * Pose blend controller state.
  * @typedef {{ from: PoseJoints, to: PoseJoints, t: number, duration: number, activeId: string, spin: boolean }} PoseBlendState
  */
 
