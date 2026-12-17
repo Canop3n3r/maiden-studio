@@ -48,18 +48,18 @@ Each layer can deepen in future updates without rewriting the others.
 
 These modules never import Three.js. Vitest covers them under `tests/`.
 
-### `characters/` — presentation on the modular rig
+### `characters/` — VRM presentation (Sprint 2)
 
 | Module | Responsibility |
 |--------|----------------|
-| `rig.js` | Skeletal hierarchy (pelvis→spine→chest→neck→head, limbs, hair/skirt/cloak sockets) |
-| `face.js` | Layered eyes, lids, brows, lips, blush; expression driver |
-| `body.js` | Smooth lathe/capsule/sphere body meshes + interact zones |
-| `materials.js` | Skin PBR-ish sheen + fabric finishes (matte/silk/leather/metallic) |
-| `wardrobe-meshes.js` | Fit clothing/hair geometry to rig; register cloth springs |
-| `character.js` | Composition root: idle, blink, gaze, pose, pull lean, poke API |
+| `vrm-loader.js` | `GLTFLoader` + `VRMLoaderPlugin`; bundles under `public/models/` |
+| `lookdev.js` | Material tint profiles for Clara / Sera / Lyra + interactable tagging |
+| `character.js` | VRM wrapper: expressions, lookAt, spring bones, poke/pull, poses |
+| *(legacy)* `rig/face/body/hair/wardrobe-meshes` | Procedural mannequin path retired from runtime |
 
-**Interact zones** on meshes: `head`, `face`, `cheek`, `hair`, `shoulder`, `arm`, `hand`, `torso`, `waist`, `skirt`, `cloak`, `leg`, `foot`.
+**Models:** VRoid `AvatarSample_A/B/C` (permissive sample terms) + CC0 `Sendagaya_Shibu` available. See `public/models/LICENSE.md`.
+
+**Interact zones** derived from mesh names: `hair`, `face`, `hand`, `arm`, `skirt`, `leg`, `torso`.
 
 ### `physics` (distributed)
 

@@ -75,7 +75,7 @@ describe('persistence', () => {
 
   it('handles corrupt storage via adapter', () => {
     const mem = {
-      store: { 'maiden-studio-v1-lookdev': '{bad' },
+      store: { 'maiden-studio-v2-vrm': '{bad' },
       getItem(k) {
         return this.store[k] ?? null;
       },

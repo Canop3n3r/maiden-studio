@@ -12,6 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@pixiv/three-vrm": "^3.3.4",
     "three": "^0.170.0"
   },
   "devDependencies": {

@@ -34,11 +34,19 @@ export function createHUD(api) {
     });
   });
 
-  // Mode buttons
-  document.querySelectorAll('.mode-btn').forEach((btn) => {
+  // Mode buttons (exclude camera framing toggles)
+  document.querySelectorAll('.mode-btn[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.mode-btn[data-mode]').forEach((b) => b.classList.toggle('active', b === btn));
       api.setMode(btn.dataset.mode);
+    });
+  });
+
+  // Camera framing
+  document.querySelectorAll('.camera-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.camera-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      api.setCameraPreset?.(btn.dataset.camera);
     });
   });
 
@@ -175,7 +183,7 @@ export function createHUD(api) {
     }
   }
 
-  // Backdrops
+  // Backdrops + camera presets
   function renderBackdrops(activeId) {
     backdropList.innerHTML = '';
     for (const b of BACKDROPS) {
@@ -188,6 +196,28 @@ export function createHUD(api) {
     }
   }
 
+  const cameraPresetList = document.getElementById('camera-preset-list');
+  function renderCameraPresets(active) {
+    if (!cameraPresetList) return;
+    cameraPresetList.innerHTML = '';
+    for (const p of [
+      { id: 'full', name: 'Full Body' },
+      { id: 'face', name: 'Face Close-up' },
+    ]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `chip${p.id === active ? ' active' : ''}`;
+      btn.textContent = p.name;
+      btn.addEventListener('click', () => {
+        api.setCameraPreset?.(p.id);
+        document.querySelectorAll('.camera-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.camera === p.id);
+        });
+      });
+      cameraPresetList.appendChild(btn);
+    }
+  }
+
   // Initial paint
   renderCharacters(api.getActiveId());
   renderMood(api.getMood());
@@ -195,6 +225,7 @@ export function createHUD(api) {
   renderWardrobeItems(api.getOutfit());
   renderPoses(api.getPose());
   renderBackdrops(api.getBackdrop());
+  renderCameraPresets(api.getCameraPreset?.() ?? 'full');
 
   // Collapse panel by default on narrow screens after first paint
   if (window.matchMedia('(max-width: 820px)').matches) {
@@ -209,6 +240,7 @@ export function createHUD(api) {
       renderWardrobeItems(api.getOutfit());
       renderPoses(api.getPose());
       renderBackdrops(api.getBackdrop());
+      renderCameraPresets(api.getCameraPreset?.() ?? 'full');
     },
     setMood(value) {
       renderMood(value);

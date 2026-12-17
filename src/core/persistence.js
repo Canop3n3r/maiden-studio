@@ -5,8 +5,8 @@
 import { starterOutfit, validateOutfit } from './wardrobe-catalog.js';
 import { clampMood } from './mood.js';
 
-export const STORAGE_KEY = 'maiden-studio-v1-lookdev';
-export const SCHEMA_VERSION = 2;
+export const STORAGE_KEY = 'maiden-studio-v2-vrm';
+export const SCHEMA_VERSION = 3;
 
 export const CHARACTER_IDS = Object.freeze(['clara', 'sera', 'lyra']);
 

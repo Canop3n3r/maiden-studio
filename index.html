@@ -23,6 +23,13 @@
   </head>
   <body>
     <div id="app">
+      <div id="loading" class="loading" aria-live="polite">
+        <div class="loading-card">
+          <h2 class="loading-brand">Maiden Studio</h2>
+          <p id="loading-label" class="loading-label">Loading cast…</p>
+          <div class="loading-bar"><div id="loading-fill" class="loading-fill"></div></div>
+        </div>
+      </div>
       <canvas id="stage"></canvas>
       <div id="hud" class="hud">
         <header class="top-bar">
@@ -34,6 +41,14 @@
               </button>
               <button type="button" data-mode="orbit" class="mode-btn" title="Orbit camera">Orbit</button>
               <button type="button" data-mode="move" class="mode-btn" title="Move &amp; Spin">Move</button>
+            </div>
+            <div class="mode-toggle camera-toggle" role="group" aria-label="Camera framing">
+              <button type="button" data-camera="full" class="mode-btn camera-btn active" title="Full body">
+                Full
+              </button>
+              <button type="button" data-camera="face" class="mode-btn camera-btn" title="Face close-up">
+                Face
+              </button>
             </div>
             <button type="button" id="btn-hide-hud" class="icon-btn" title="Hide HUD" aria-label="Hide HUD">
               ◻
@@ -75,6 +90,7 @@
 
             <section id="tab-studio" class="tab-panel" role="tabpanel">
               <div id="backdrop-list" class="chip-grid"></div>
+              <div id="camera-preset-list" class="chip-grid"></div>
             </section>
           </div>
         </aside>

@@ -18,12 +18,14 @@ Build for GitHub Pages:
 npm run build
 ```
 
-## Features (v1)
+## Features (v1 / Sprint 2)
 
-- Three modular-rig characters with distinct personalities and expressions
+- Three VRM cast members (VRoid AvatarSample A/B/C) with MToon shading, spring bones, and look-dev tints for Clara / Sera / Lyra
 - Touch / Orbit / Move modes for poke-pull, camera, and floor spin
-- Wardrobe categories with colors, finishes, Surprise look, and localStorage save
-- Studio backdrops, poses, breathing/blink/gaze, hair & cloth spring motion
+- Full Body / Face camera presets
+- Wardrobe color/finish overrides, Surprise look, and localStorage save
+- Studio backdrops, poses, blink/gaze, VRM expression blends
 - PWA-ready shell; zero AI / chat UI
 
-See [`docs/design.md`](docs/design.md) for architecture layers.
+Models & licenses: [`public/models/LICENSE.md`](public/models/LICENSE.md)  
+Architecture: [`docs/design.md`](docs/design.md)

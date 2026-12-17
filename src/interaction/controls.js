@@ -25,7 +25,8 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
   let lastY = 0;
   let downX = 0;
   let downY = 0;
-  let orbit = { theta: 0.15, phi: 1.25, radius: 3.4 };
+  let orbit = { theta: 0.12, phi: 1.28, radius: 2.85 };
+  let lookHeight = 1.05;
   let pinchStartDist = 0;
   let lastTap = 0;
 
@@ -228,16 +229,16 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
 
   function updateCamera(target) {
     const tx = target?.position.x ?? 0;
-    const ty = 1.05;
+    const ty = lookHeight;
     const tz = target?.position.z ?? 0;
     const x = tx + Math.sin(orbit.theta) * Math.sin(orbit.phi) * orbit.radius;
-    const y = ty + Math.cos(orbit.phi) * orbit.radius * 0.85 + 0.35;
+    const y = ty + Math.cos(orbit.phi) * orbit.radius * 0.75 + 0.15;
     const z = tz + Math.cos(orbit.theta) * Math.sin(orbit.phi) * orbit.radius;
     camera.position.set(x, y, z);
     camera.lookAt(tx, ty, tz);
   }
 
-  return {
+  const api = {
     setMode,
     getMode,
     pointerNDC,
@@ -254,4 +255,11 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
       canvas.removeEventListener('click', onClick);
     },
   };
+  Object.defineProperty(api, 'lookHeight', {
+    get: () => lookHeight,
+    set: (v) => {
+      lookHeight = v;
+    },
+  });
+  return api;
 }
