@@ -126,6 +126,17 @@ body {
   gap: 2px;
 }
 
+.stage-toggle {
+  width: 100%;
+  margin-bottom: 12px;
+  justify-content: stretch;
+}
+
+.stage-toggle .stage-btn {
+  flex: 1;
+  text-align: center;
+}
+
 .mode-btn,
 .icon-btn,
 .tab,

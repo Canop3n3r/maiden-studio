@@ -178,49 +178,52 @@ function buildStarlightTerrace() {
 function buildPastelDressingRoom() {
   const g = new THREE.Group();
   g.name = 'pastel-dressing';
-  const vanityMat = new THREE.MeshStandardMaterial({
-    color: '#f0d8e0',
-    roughness: 0.55,
-    metalness: 0.1,
-    emissive: '#ffd0e0',
-    emissiveIntensity: 0.15,
-  });
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.06, 10, 40, Math.PI), vanityMat);
-  arch.position.set(0, 1.35, -1.8);
-  arch.rotation.z = Math.PI;
-  // Soft curved vanity mirror (no hard plane edge)
-  const frame = new THREE.Mesh(
-    new THREE.SphereGeometry(1.05, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.55),
+  // Elegant oval vanity mirror well behind the pedestal
+  const mirrorZ = -2.35;
+  const mirrorY = 1.35;
+  const glass = new THREE.Mesh(
+    new THREE.CircleGeometry(0.72, 48),
     new THREE.MeshStandardMaterial({
-      color: '#fff4f8',
-      roughness: 0.7,
-      emissive: '#ffe8f0',
-      emissiveIntensity: 0.22,
-      side: THREE.BackSide,
+      color: '#fff8fc',
+      roughness: 0.15,
+      metalness: 0.35,
+      emissive: '#ffe8f4',
+      emissiveIntensity: 0.18,
     }),
   );
-  frame.position.set(0, 1.15, -2.05);
-  frame.scale.set(1.15, 1.05, 0.55);
+  glass.position.set(0, mirrorY, mirrorZ);
+  glass.scale.set(1.0, 1.28, 1);
+
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: '#e8c8d4',
+    roughness: 0.4,
+    metalness: 0.25,
+    emissive: '#ffd0e0',
+    emissiveIntensity: 0.12,
+  });
+  const frame = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.028, 12, 64), frameMat);
+  frame.position.set(0, mirrorY, mirrorZ + 0.01);
+  frame.scale.set(1.0, 1.28, 1);
+
   const bulbMat = new THREE.MeshStandardMaterial({
     color: '#fff8e8',
     emissive: '#ffe0a0',
-    emissiveIntensity: 0.7,
-    roughness: 0.3,
+    emissiveIntensity: 0.85,
+    roughness: 0.25,
   });
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 7) * Math.PI;
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), bulbMat);
-    bulb.position.set(Math.cos(a) * 1.55, 1.35 + Math.sin(a) * 1.55 * 0.15, -1.78);
-    // Place along arch
-    bulb.position.set(Math.cos(Math.PI - a) * 1.55, Math.sin(Math.PI - a) * 1.55 + 1.35, -1.78);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), bulbMat);
+    bulb.position.set(Math.cos(a) * 0.82, mirrorY + Math.sin(a) * 0.82 * 1.28, mirrorZ + 0.04);
     g.add(bulb);
   }
+
   const shelf = new THREE.Mesh(
-    new THREE.BoxGeometry(2.2, 0.06, 0.35),
-    new THREE.MeshStandardMaterial({ color: '#e8c8d0', roughness: 0.6 }),
+    new THREE.BoxGeometry(1.6, 0.05, 0.28),
+    new THREE.MeshStandardMaterial({ color: '#e8c8d0', roughness: 0.55 }),
   );
-  shelf.position.set(0, 0.55, -1.5);
-  g.add(arch, frame, shelf);
+  shelf.position.set(0, 0.48, -1.85);
+  g.add(glass, frame, shelf);
   return g;
 }
 
@@ -348,8 +351,9 @@ export function createStudio(canvas) {
   bounce.position.set(0, -1.5, 1.5);
   scene.add(bounce);
 
-  // Pedestal
+  // Pedestal (scales wider for Trio Stage)
   const pedestal = new THREE.Group();
+  let pedestalScale = 1;
   const diskMat = new THREE.MeshStandardMaterial({
     color: '#5a585c',
     roughness: 0.32,
@@ -385,6 +389,12 @@ export function createStudio(canvas) {
   sheen.position.y = 0.082;
   pedestal.add(sheen);
   scene.add(pedestal);
+
+  /** @param {number} scale */
+  function setPedestalScale(scale) {
+    pedestalScale = Math.max(0.5, scale);
+    pedestal.scale.set(pedestalScale, 1, pedestalScale);
+  }
 
   const shadowMat = new THREE.MeshBasicMaterial({
     color: '#000000',
@@ -588,6 +598,10 @@ export function createStudio(canvas) {
     fill,
     rim,
     pedestal,
+    setPedestalScale,
+    get pedestalScale() {
+      return pedestalScale;
+    },
     contactShadow,
     get backdropId() {
       return backdropId;

@@ -6,8 +6,9 @@ import { createSpringChain } from '../core/springs.js';
  * Look-dev hair silhouettes with spring secondary motion.
  */
 export function buildHairStyle(character, id, hex, outfit) {
-  const mat = createHairMaterial(hex);
-  const tipMat = character.id === 'lyra' ? createHairMaterial('#c4bdd0') : mat;
+  const sheen = outfit?.hairSheen ?? 0.45;
+  const mat = createHairMaterial(hex, sheen);
+  const tipMat = character.id === 'lyra' ? createHairMaterial('#c4bdd0', sheen) : mat;
   const group = new THREE.Group();
   group.name = 'hair';
   const springs = [];

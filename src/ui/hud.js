@@ -38,6 +38,8 @@ export function createHUD(api) {
   const fireflyToggle = document.getElementById('firefly-toggle');
   const lowgToggle = document.getElementById('lowg-toggle');
   const lowgStudioToggle = document.getElementById('lowg-studio-toggle');
+  const fabricShimmerToggle = document.getElementById('fabric-shimmer-toggle');
+  const hairSheenSlider = document.getElementById('hair-sheen-slider');
   const emoteList = document.getElementById('emote-list');
   const freezeBtn = document.getElementById('btn-freeze');
   const photoFreezeBtn = document.getElementById('btn-photo-freeze');
@@ -84,6 +86,18 @@ export function createHUD(api) {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.camera-btn').forEach((b) => b.classList.toggle('active', b === btn));
       api.setCameraPreset?.(btn.dataset.camera);
+    });
+  });
+
+  document.getElementById('btn-back-view')?.addEventListener('click', () => {
+    const on = api.spinToBackView?.();
+    document.getElementById('btn-back-view')?.classList.toggle('active', Boolean(on));
+  });
+
+  document.querySelectorAll('.stage-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.stage-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      api.setStageMode?.(btn.dataset.stage);
     });
   });
 
@@ -177,6 +191,15 @@ export function createHUD(api) {
   bindPill(lowgStudioToggle, () => Boolean(api.getLowG?.()), (on) => {
     api.setLowG?.(on);
     syncPill(lowgToggle, on);
+  });
+  bindPill(
+    fabricShimmerToggle,
+    () => Boolean(api.getOutfit?.()?.fabricShimmer),
+    (on) => api.setFabricShimmer?.(on),
+  );
+
+  hairSheenSlider?.addEventListener('input', () => {
+    api.setHairSheen?.(Number(hairSheenSlider.value) / 100);
   });
 
   function wireFineTune(id, key, scale = 0.01) {
@@ -466,6 +489,13 @@ export function createHUD(api) {
   syncPill(fireflyToggle, Boolean(api.getFirefly?.()));
   syncPill(lowgToggle, Boolean(api.getLowG?.()));
   syncPill(lowgStudioToggle, Boolean(api.getLowG?.()));
+  syncPill(fabricShimmerToggle, Boolean(api.getOutfit?.()?.fabricShimmer));
+  if (hairSheenSlider && document.activeElement !== hairSheenSlider) {
+    hairSheenSlider.value = String(Math.round((api.getOutfit?.()?.hairSheen ?? 0.45) * 100));
+  }
+  document.querySelectorAll('.stage-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.stage === (api.getStageMode?.() ?? 'solo'));
+  });
   syncFineTuneSliders();
   syncFreezeButtons();
 
@@ -493,6 +523,13 @@ export function createHUD(api) {
       syncPill(fireflyToggle, Boolean(api.getFirefly?.()));
       syncPill(lowgToggle, Boolean(api.getLowG?.()));
       syncPill(lowgStudioToggle, Boolean(api.getLowG?.()));
+      syncPill(fabricShimmerToggle, Boolean(api.getOutfit?.()?.fabricShimmer));
+      if (hairSheenSlider && document.activeElement !== hairSheenSlider) {
+        hairSheenSlider.value = String(Math.round((api.getOutfit?.()?.hairSheen ?? 0.45) * 100));
+      }
+      document.querySelectorAll('.stage-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.stage === (api.getStageMode?.() ?? 'solo'));
+      });
       syncFineTuneSliders();
       frozen = Boolean(api.getFrozen?.());
       syncFreezeButtons();

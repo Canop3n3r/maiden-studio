@@ -83,7 +83,11 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
   }
 
   const outfit = opts.outfit ?? starterOutfit(id);
-  applyLookdev(vrm, id, outfit, { blush: outfit.blush });
+  applyLookdev(vrm, id, outfit, {
+    blush: outfit.blush,
+    hairSheen: outfit.hairSheen,
+    fabricShimmer: outfit.fabricShimmer,
+  });
   const accId = primaryAccessoryId(outfit.accessories) || outfit.accessory;
   applyAccessories(
     vrm,
@@ -119,6 +123,10 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     blinkTimer: 1.5 + Math.random() * 2,
     blinkAmount: 0,
     worldOffset: { x: 0, z: 0 },
+    stagePos: { x: 0, z: 0 },
+    stageYaw: 0,
+    stageScale: 1,
+    _stageTarget: null,
     facing: 0,
     time: 0,
     bindQuats: captureBindPose(vrm),
@@ -168,7 +176,11 @@ function captureBindPose(vrm) {
  */
 export function setCharacterOutfit(character, outfit) {
   character.outfit = outfit;
-  applyLookdev(character.vrm, character.id, outfit, { blush: outfit.blush });
+  applyLookdev(character.vrm, character.id, outfit, {
+    blush: outfit.blush,
+    hairSheen: outfit.hairSheen,
+    fabricShimmer: outfit.fabricShimmer,
+  });
   const accId = primaryAccessoryId(outfit.accessories) || outfit.accessory;
   applyAccessories(
     character.vrm,
@@ -259,7 +271,11 @@ export function strokeCharacter(character, now, amount = 0.08) {
  */
 export function setCharacterBlush(character, blush) {
   character.outfit = { ...character.outfit, blush };
-  applyLookdev(character.vrm, character.id, character.outfit, { blush });
+  applyLookdev(character.vrm, character.id, character.outfit, {
+    blush,
+    hairSheen: character.outfit.hairSheen,
+    fabricShimmer: character.outfit.fabricShimmer,
+  });
 }
 
 /**
@@ -437,10 +453,21 @@ export function updateCharacter(character, dt, ctx = {}) {
   applyHumanoidPose(character, joints);
   applyFineTuneExpressions(character);
 
-  character.group.position.x = character.worldOffset.x;
-  character.group.position.z = character.worldOffset.z;
+  // Smooth Solo/Trio stage layout
+  if (character._stageTarget) {
+    const st = character._stageTarget;
+    const damp = 1 - Math.exp(-6 * dt);
+    character.stagePos.x += (st.x - character.stagePos.x) * damp;
+    character.stagePos.z += (st.z - character.stagePos.z) * damp;
+    character.stageYaw += (st.yaw - character.stageYaw) * damp;
+    character.stageScale += (st.scale - character.stageScale) * damp;
+  }
+
   const floatY = character.lowG ? 0.04 + Math.sin(t * 1.1) * 0.03 : 0;
+  character.group.position.x = character.stagePos.x + character.worldOffset.x;
+  character.group.position.z = character.stagePos.z + character.worldOffset.z;
   character.group.position.y = bounce + hopY + floatY;
+  character.group.scale.setScalar(character.stageScale);
 
   if (Math.abs(character.spinVel) > 0.01) {
     character.facing += character.spinVel * dt;
@@ -452,12 +479,14 @@ export function updateCharacter(character, dt, ctx = {}) {
   if (character.poseBlend.spin && character.poseBlend.t < 1) {
     character.facing += dt * 6.5;
   }
-  character.group.rotation.y = character.facing;
+  character.group.rotation.y = character.stageYaw + character.facing;
 
   // Live blush emissive boost from tactile reactions
   if (character.blushBoost > 0.01) {
     applyLookdev(character.vrm, character.id, character.outfit, {
       blush: (character.outfit.blush ?? 0.2) + character.blushBoost * 0.5,
+      hairSheen: character.outfit.hairSheen,
+      fabricShimmer: character.outfit.fabricShimmer,
     });
   }
 

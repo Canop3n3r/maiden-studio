@@ -197,25 +197,44 @@ function halo(color, finish) {
 function wings(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-wings';
-  const m = mat(color, finish, { transparent: true, opacity: 0.72, emissive: '#e8e0ff', emissiveIntensity: 0.08 });
-  const vein = mat(color.clone().multiplyScalar(0.75), finish, { transparent: true, opacity: 0.85 });
+  const m = mat(color, finish, {
+    transparent: true,
+    opacity: 0.62,
+    emissive: '#e8e0ff',
+    emissiveIntensity: 0.18,
+  });
+  const vein = mat(color.clone().multiplyScalar(0.7), finish, {
+    transparent: true,
+    opacity: 0.8,
+    emissive: '#fff0ff',
+    emissiveIntensity: 0.1,
+  });
   for (const side of [-1, 1]) {
     const wing = new THREE.Group();
-    const pane = new THREE.Mesh(
-      new THREE.SphereGeometry(0.14, 16, 12, 0, Math.PI * 0.95, 0, Math.PI * 0.62),
+    // Upper lobe
+    const upper = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 18, 14, 0, Math.PI * 0.95, 0, Math.PI * 0.58),
       m,
     );
-    pane.scale.set(0.28, 1.05, 0.72);
-    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.002, 0.16, 6), vein);
-    spine.rotation.z = side * 0.35;
-    spine.position.set(side * 0.01, 0.02, 0);
-    wing.add(pane, spine);
-    wing.position.set(side * 0.1, 0.04, -0.1);
-    wing.rotation.y = side * 0.5;
-    wing.rotation.z = side * -0.2;
-    wing.rotation.x = -0.15;
+    upper.scale.set(0.32, 1.15, 0.78);
+    // Lower lobe (butterfly shape)
+    const lower = new THREE.Mesh(
+      new THREE.SphereGeometry(0.12, 14, 12, 0, Math.PI * 0.95, 0, Math.PI * 0.55),
+      m,
+    );
+    lower.scale.set(0.28, 0.85, 0.65);
+    lower.position.set(side * 0.02, -0.1, 0.02);
+    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.002, 0.22, 6), vein);
+    spine.rotation.z = side * 0.28;
+    spine.position.set(side * 0.01, 0.0, 0);
+    wing.add(upper, lower, spine);
+    wing.position.set(side * 0.12, 0.06, -0.12);
+    wing.rotation.y = side * 0.55;
+    wing.rotation.z = side * -0.28;
+    wing.rotation.x = -0.12;
     g.add(wing);
   }
+  g.scale.setScalar(1.22);
   return g;
 }
 
@@ -223,22 +242,64 @@ function wand(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-wand';
   const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.005, 0.007, 0.22, 8),
+    new THREE.CylinderGeometry(0.005, 0.007, 0.26, 8),
     mat(new THREE.Color('#c8a878'), 'metallic'),
   );
-  shaft.rotation.z = 0.35;
+  // Orient upward / slightly forward in the hand
+  shaft.rotation.set(0.15, 0, 0.08);
   const star = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.022, 0),
-    mat(color, 'metallic', { emissive: '#fff0c0', emissiveIntensity: 0.45 }),
+    new THREE.OctahedronGeometry(0.024, 0),
+    mat(color, 'metallic', { emissive: '#fff0c0', emissiveIntensity: 0.55 }),
   );
-  star.position.set(0.04, 0.12, 0);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), mat(color, finish, { emissive: '#ffffff', emissiveIntensity: 0.3 }));
+  star.position.set(0.01, 0.15, 0.02);
+  const tip = new THREE.Mesh(
+    new THREE.SphereGeometry(0.008, 8, 8),
+    mat(color, finish, { emissive: '#ffffff', emissiveIntensity: 0.4 }),
+  );
   tip.position.copy(star.position);
-  tip.position.y += 0.01;
+  tip.position.y += 0.012;
   g.add(shaft, star, tip);
-  // Held near right hand bone when attached to hand — offset for RightHand
-  g.position.set(0.02, -0.02, 0.04);
-  g.rotation.set(0.4, 0.2, -0.6);
+  g.position.set(0.015, 0.02, 0.02);
+  g.rotation.set(-0.15, 0.1, -0.25);
+  return g;
+}
+
+function laceShawl(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-shawl';
+  const m = mat(color, finish, { transparent: true, opacity: 0.78 });
+  const drape = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 20, 12, 0, Math.PI * 2, 0.2, Math.PI * 0.35),
+    m,
+  );
+  drape.scale.set(1.05, 0.55, 0.72);
+  drape.position.set(0, 0.02, -0.02);
+  drape.rotation.x = 0.15;
+  const fringeL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.02), m);
+  fringeL.position.set(-0.12, -0.08, 0.06);
+  fringeL.rotation.z = 0.25;
+  const fringeR = fringeL.clone();
+  fringeR.position.x = 0.12;
+  fringeR.rotation.z = -0.25;
+  g.add(drape, fringeL, fringeR);
+  return g;
+}
+
+function waistSash(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-sash';
+  const m = mat(color, finish);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 8, 36), m);
+  band.rotation.x = Math.PI / 2;
+  band.scale.set(1, 0.85, 1);
+  const bow = ribbonLoop(m, 1.4, 0.9, 0.6);
+  bow.position.set(0.1, 0.02, 0.1);
+  bow.rotation.y = -0.4;
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.18, 0.008), m);
+  tail.position.set(0.12, -0.1, 0.08);
+  tail.rotation.z = -0.2;
+  g.add(band, bow, tail);
+  g.position.set(0, 0.02, 0);
   return g;
 }
 
@@ -300,6 +361,8 @@ export const ACCESSORY_DEFS = [
   { id: 'acc-wings', name: 'Fairy Wings', bone: BONE.UpperChest, build: wings },
   { id: 'acc-wand', name: 'Star Wand', bone: BONE.RightHand, build: wand },
   { id: 'acc-capelet', name: 'Capelet', bone: BONE.Chest, build: capelet },
+  { id: 'acc-shawl', name: 'Lace Shoulder Shawl', bone: BONE.UpperChest, build: laceShawl },
+  { id: 'acc-sash', name: 'Waist Ribbon Sash', bone: BONE.Hips, build: waistSash },
   { id: 'acc-scarf', name: 'Scarf', bone: BONE.Neck, build: scarf },
   { id: 'acc-earrings', name: 'Drop Earrings', bone: BONE.Head, build: earrings },
 ];
@@ -341,6 +404,11 @@ function attachOne(vrm, accessoryId, hex = '#c45c5c', finish = 'silk', slot = ''
   let node = vrm.humanoid.getNormalizedBoneNode(boneName);
   if (!node && boneName === BONE.UpperChest) {
     node = vrm.humanoid.getNormalizedBoneNode(BONE.Chest);
+  }
+  if (!node && boneName === BONE.Hips) {
+    node =
+      vrm.humanoid.getNormalizedBoneNode(BONE.Hips) ??
+      vrm.humanoid.getNormalizedBoneNode(BONE.Spine);
   }
   if (!node && boneName === BONE.RightHand) {
     node =
@@ -388,9 +456,13 @@ export function applyAccessories(vrm, slotsOrId, hex = '#c45c5c', finish = 'silk
           ? 'face'
           : def?.id === 'acc-wings' || def?.id === 'acc-capelet'
             ? 'back'
-            : def?.id === 'acc-wand'
-              ? 'hand'
-              : 'head';
+            : def?.id === 'acc-shawl'
+              ? 'shoulders'
+              : def?.id === 'acc-sash'
+                ? 'hips'
+                : def?.id === 'acc-wand'
+                  ? 'hand'
+                  : 'head';
       slots[slot] = id;
     }
   } else {

@@ -53,6 +53,9 @@
               <button type="button" data-camera="face" class="mode-btn camera-btn" title="Face close-up">
                 Face
               </button>
+              <button type="button" id="btn-back-view" class="mode-btn" title="180° Back View">
+                Back
+              </button>
             </div>
             <button type="button" id="btn-mute" class="icon-btn" title="Mute Sound" aria-label="Mute Sound">
               <svg class="icon-svg icon-speaker" viewBox="0 0 24 24" aria-hidden="true">
@@ -97,6 +100,14 @@
 
           <div class="tab-panels">
             <section id="tab-characters" class="tab-panel active" role="tabpanel">
+              <div class="mode-toggle stage-toggle" role="group" aria-label="Stage mode">
+                <button type="button" data-stage="solo" class="mode-btn stage-btn active" title="Solo Stage">
+                  Solo
+                </button>
+                <button type="button" data-stage="trio" class="mode-btn stage-btn" title="Trio Group Stage">
+                  Trio
+                </button>
+              </div>
               <div id="character-list" class="chip-grid"></div>
               <div class="mood-block">
                 <div class="mood-header">
@@ -167,6 +178,31 @@
                 <span class="mood-label">Blush</span>
                 <input type="range" id="blush-slider" class="mood-slider" min="0" max="100" value="20" aria-label="Blush" />
               </div>
+              <div class="blush-row">
+                <span class="mood-label">Hair Sheen / Gloss</span>
+                <input
+                  type="range"
+                  id="hair-sheen-slider"
+                  class="mood-slider"
+                  min="0"
+                  max="100"
+                  value="45"
+                  aria-label="Hair Sheen"
+                />
+              </div>
+              <label class="toggle-row pill-toggle-row">
+                <span>Fabric Shimmer</span>
+                <button
+                  type="button"
+                  id="fabric-shimmer-toggle"
+                  class="pill-toggle"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Fabric Shimmer"
+                >
+                  <span class="pill-knob"></span>
+                </button>
+              </label>
               <p class="section-label">Accessories</p>
               <div id="accessory-slots" class="accessory-slots"></div>
               <div class="wardrobe-actions">

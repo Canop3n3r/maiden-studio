@@ -132,6 +132,8 @@ export function applyLookdev(vrm, characterId, outfit = null, opts = {}) {
   );
   const footwearColor = new THREE.Color(outfit?.colors?.footwear ?? profile.clothing.footwear);
   const blush = opts.blush ?? outfit?.blush ?? profile.blush;
+  const hairSheen = opts.hairSheen ?? outfit?.hairSheen ?? 0.45;
+  const fabricShimmer = opts.fabricShimmer ?? outfit?.fabricShimmer ?? false;
 
   vrm.scene.traverse((obj) => {
     if (!obj.isMesh && !obj.isSkinnedMesh) return;
@@ -168,6 +170,21 @@ export function applyLookdev(vrm, characterId, outfit = null, opts = {}) {
             mat.color.copy(softTint(base, hairColor, 0.92));
             tintShade(mat, hairColor, 0.5);
           }
+          // Hair Sheen / Gloss — clearcoat + sheen intensity
+          if ('clearcoat' in mat) {
+            mat.clearcoat = 0.12 + hairSheen * 0.55;
+            mat.clearcoatRoughness = Math.max(0.12, 0.55 - hairSheen * 0.35);
+          }
+          if ('sheen' in mat) {
+            mat.sheen = 0.35 + hairSheen * 0.55;
+            mat.sheenRoughness = Math.max(0.15, 0.5 - hairSheen * 0.28);
+            if (mat.sheenColor) {
+              mat.sheenColor.copy(hairColor).lerp(new THREE.Color('#ffffff'), 0.35 + hairSheen * 0.35);
+            }
+          }
+          if ('roughness' in mat) {
+            mat.roughness = Math.max(0.18, 0.55 - hairSheen * 0.28);
+          }
           break;
         }
         case 'skin': {
@@ -198,16 +215,19 @@ export function applyLookdev(vrm, characterId, outfit = null, opts = {}) {
         case 'top':
           mat.color.copy(softTint(base, topColor, 0.88));
           tintShade(mat, topColor, 0.5);
+          applyFabricShimmer(mat, fabricShimmer);
           break;
         case 'bottom':
           mat.color.copy(softTint(base, bottomColor, 0.88));
           tintShade(mat, bottomColor, 0.5);
+          applyFabricShimmer(mat, fabricShimmer);
           break;
         case 'footwear':
           mat.color.copy(softTint(base, footwearColor, 0.85));
           break;
         case 'accent':
           mat.color.copy(softTint(base, accentColor, 0.85));
+          applyFabricShimmer(mat, fabricShimmer);
           break;
         default:
           break;
@@ -228,6 +248,39 @@ function tintShade(mat, color, factor) {
     mat.shadeColorFactor = [shade.r, shade.g, shade.b];
   } else if (mat.shadeColorFactor.isColor) {
     mat.shadeColorFactor.copy(shade);
+  }
+}
+
+/**
+ * Fabric Shimmer — soft clearcoat + sheen lift on clothing materials.
+ * @param {THREE.Material} mat
+ * @param {boolean} on
+ */
+function applyFabricShimmer(mat, on) {
+  if (!mat) return;
+  if (!mat.userData._fabricBase) {
+    mat.userData._fabricBase = {
+      clearcoat: mat.clearcoat ?? 0,
+      clearcoatRoughness: mat.clearcoatRoughness ?? 0.5,
+      sheen: mat.sheen ?? 0,
+      roughness: mat.roughness ?? 0.7,
+    };
+  }
+  const base = mat.userData._fabricBase;
+  if (on) {
+    if ('clearcoat' in mat) {
+      mat.clearcoat = Math.max(base.clearcoat, 0.42);
+      mat.clearcoatRoughness = Math.min(base.clearcoatRoughness, 0.22);
+    }
+    if ('sheen' in mat) mat.sheen = Math.max(base.sheen, 0.75);
+    if ('roughness' in mat) mat.roughness = Math.min(base.roughness, 0.35);
+  } else {
+    if ('clearcoat' in mat) {
+      mat.clearcoat = base.clearcoat;
+      mat.clearcoatRoughness = base.clearcoatRoughness;
+    }
+    if ('sheen' in mat) mat.sheen = base.sheen;
+    if ('roughness' in mat) mat.roughness = base.roughness;
   }
 }
 

@@ -63,19 +63,75 @@ export function createFabricMaterial(hex, finish = 'matte') {
 
 /**
  * @param {string} hex
+ * @param {number} [sheenAmount=0.45] 0–1 hair gloss
  */
-export function createHairMaterial(hex) {
+export function createHairMaterial(hex, sheenAmount = 0.45) {
   const color = new THREE.Color(hex);
+  const g = Math.min(1, Math.max(0, sheenAmount));
   return new THREE.MeshPhysicalMaterial({
     color,
-    roughness: 0.42,
+    roughness: Math.max(0.18, 0.55 - g * 0.28),
     metalness: 0.08,
-    sheen: 0.7,
-    sheenRoughness: 0.35,
-    sheenColor: color.clone().lerp(new THREE.Color('#ffffff'), 0.4),
-    clearcoat: 0.25,
-    clearcoatRoughness: 0.4,
+    sheen: 0.35 + g * 0.55,
+    sheenRoughness: Math.max(0.15, 0.5 - g * 0.28),
+    sheenColor: color.clone().lerp(new THREE.Color('#ffffff'), 0.35 + g * 0.35),
+    clearcoat: 0.12 + g * 0.55,
+    clearcoatRoughness: Math.max(0.12, 0.55 - g * 0.35),
   });
+}
+
+/**
+ * Apply hair sheen/gloss onto an existing hair material.
+ * @param {THREE.Material} mat
+ * @param {number} sheenAmount
+ */
+export function applyHairSheen(mat, sheenAmount = 0.45) {
+  if (!mat) return;
+  const g = Math.min(1, Math.max(0, sheenAmount));
+  if ('roughness' in mat) mat.roughness = Math.max(0.18, 0.55 - g * 0.28);
+  if ('sheen' in mat) {
+    mat.sheen = 0.35 + g * 0.55;
+    mat.sheenRoughness = Math.max(0.15, 0.5 - g * 0.28);
+  }
+  if ('clearcoat' in mat) {
+    mat.clearcoat = 0.12 + g * 0.55;
+    mat.clearcoatRoughness = Math.max(0.12, 0.55 - g * 0.35);
+  }
+  mat.needsUpdate = true;
+}
+
+/**
+ * Soft fabric shimmer boost.
+ * @param {THREE.Material} mat
+ * @param {boolean} on
+ */
+export function applyFabricShimmer(mat, on) {
+  if (!mat) return;
+  if (!mat.userData._fabricBase) {
+    mat.userData._fabricBase = {
+      clearcoat: mat.clearcoat ?? 0,
+      clearcoatRoughness: mat.clearcoatRoughness ?? 0.5,
+      sheen: mat.sheen ?? 0,
+      roughness: mat.roughness ?? 0.7,
+    };
+  }
+  const base = mat.userData._fabricBase;
+  if (on) {
+    if ('clearcoat' in mat) {
+      mat.clearcoat = Math.max(base.clearcoat, 0.42);
+      mat.clearcoatRoughness = Math.min(base.clearcoatRoughness, 0.22);
+    }
+    if ('sheen' in mat) mat.sheen = Math.max(base.sheen, 0.75);
+    if ('roughness' in mat) mat.roughness = Math.min(base.roughness, 0.35);
+  } else {
+    if ('clearcoat' in mat) {
+      mat.clearcoat = base.clearcoat;
+      mat.clearcoatRoughness = base.clearcoatRoughness;
+    }
+    if ('sheen' in mat) mat.sheen = base.sheen;
+    if ('roughness' in mat) mat.roughness = base.roughness;
+  }
+  mat.needsUpdate = true;
 }
 
 export function disposeMaterial(mat) {

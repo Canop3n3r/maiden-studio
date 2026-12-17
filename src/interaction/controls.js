@@ -16,10 +16,13 @@ export function createControls({
   canvas,
   camera,
   getCharacter,
+  getCharacters,
   onMoodChange,
   getGizmoInteractables,
   onPokeFx,
   onModeChange,
+  onSelectCharacter,
+  getStageMode,
 }) {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -46,6 +49,10 @@ export function createControls({
   let drawerLift = 0;
   let targetDrawerLift = 0;
   let strokeHeartTimer = 0;
+  let pointerActive = false;
+  let pointerIdleTimer = 0;
+  let backView = false;
+  let trioBias = { radiusMul: 1, lookHeightAdd: 0 };
 
   const PULL_ZONES = new Set(['hand', 'arm', 'head', 'hair', 'face', 'shoulder', 'skirt', 'waist']);
   const STROKE_ZONES = new Set(['head', 'hair']);
@@ -56,10 +63,11 @@ export function createControls({
     const tall = aspect < 0.75;
     return {
       full: {
-        radius: tall ? 5.55 : 4.35,
-        phi: tall ? 1.02 : 1.12,
+        // Tall/mobile closed-drawer: center head-to-toe + pedestal with breathing room
+        radius: tall ? 5.05 : 4.35,
+        phi: tall ? 1.18 : 1.12,
         theta: 0.05,
-        lookHeight: tall ? 1.08 : 0.95,
+        lookHeight: tall ? 0.86 : 0.95,
       },
       upper: {
         radius: tall ? 2.7 : 2.25,
@@ -88,10 +96,30 @@ export function createControls({
   function setCameraPreset(preset) {
     const presets = cameraPresetsForAspect();
     const p = presets[preset] ?? presets.full;
-    targetOrbit.radius = p.radius;
+    targetOrbit.radius = p.radius * trioBias.radiusMul;
     targetOrbit.phi = p.phi;
-    targetOrbit.theta = p.theta;
-    targetLookHeight = p.lookHeight;
+    targetOrbit.theta = backView ? Math.PI + p.theta : p.theta;
+    targetLookHeight = p.lookHeight + trioBias.lookHeightAdd;
+  }
+
+  /** Smooth 180° spin to inspect back of hair / wings / cape. */
+  function spinToBackView() {
+    backView = !backView;
+    const presets = cameraPresetsForAspect();
+    const p = presets.full;
+    const baseTheta = p.theta;
+    targetOrbit.theta = backView ? baseTheta + Math.PI : baseTheta;
+    targetOrbit.phi = p.phi;
+    targetOrbit.radius = Math.max(targetOrbit.radius, p.radius * trioBias.radiusMul * 0.95);
+    targetLookHeight = p.lookHeight + trioBias.lookHeightAdd;
+    return backView;
+  }
+
+  function setTrioCameraBias(bias) {
+    trioBias = {
+      radiusMul: bias?.radiusMul ?? 1,
+      lookHeightAdd: bias?.lookHeightAdd ?? 0,
+    };
   }
 
   function updatePointer(clientX, clientY) {
@@ -102,19 +130,45 @@ export function createControls({
     pointer.y = -((clientY - rect.top) / h) * 2 + 1;
     pointerNDC.x = pointer.x;
     pointerNDC.y = pointer.y;
+    pointerActive = true;
+    pointerIdleTimer = 0.55;
   }
 
+  /**
+   * Hit-test active character, or all visible cast members in Trio mode.
+   * @returns {{ hit: THREE.Intersection, character: object } | null}
+   */
   function hitTest() {
-    const character = getCharacter();
-    if (!character) return null;
     raycaster.setFromCamera(pointer, camera);
     const gizmos = mode === 'move' ? getGizmoInteractables?.() ?? [] : [];
     if (gizmos.length) {
       const gHits = raycaster.intersectObjects(gizmos, true);
-      if (gHits[0]) return gHits[0];
+      if (gHits[0]) {
+        return { hit: gHits[0], character: getCharacter() };
+      }
     }
-    const hits = raycaster.intersectObjects(character.interactables, true);
-    return hits[0] ?? null;
+
+    const stageMode = getStageMode?.() ?? 'solo';
+    /** @type {object[]} */
+    const candidates =
+      stageMode === 'trio' && getCharacters
+        ? Object.values(getCharacters()).filter((c) => c?.group?.visible)
+        : [getCharacter()].filter(Boolean);
+
+    let best = null;
+    let bestDist = Infinity;
+    let bestChar = null;
+    for (const character of candidates) {
+      if (!character?.interactables?.length) continue;
+      const hits = raycaster.intersectObjects(character.interactables, true);
+      if (hits[0] && hits[0].distance < bestDist) {
+        best = hits[0];
+        bestDist = hits[0].distance;
+        bestChar = character;
+      }
+    }
+    if (!best || !bestChar) return null;
+    return { hit: best, character: bestChar };
   }
 
   function inferSide(hit, character) {
@@ -150,16 +204,21 @@ export function createControls({
     lastSpinDx = 0;
     dragging = true;
 
-    const character = getCharacter();
-    if (!character) return;
-
     if (mode === 'orbit') {
       dragKind = 'orbit';
       return;
     }
 
-    const hit = hitTest();
+    const picked = hitTest();
     const now = performance.now() / 1000;
+
+    if (picked?.character && picked.character.id !== getCharacter()?.id) {
+      onSelectCharacter?.(picked.character.id);
+    }
+
+    const character = picked?.character ?? getCharacter();
+    if (!character) return;
+    const hit = picked?.hit ?? null;
 
     if (mode === 'move') {
       if (hit) {
@@ -322,13 +381,17 @@ export function createControls({
 
   function onWheel(e) {
     e.preventDefault();
-    targetOrbit.radius = Math.min(5.8, Math.max(0.85, targetOrbit.radius + e.deltaY * 0.002));
+    // Smooth zoom in all modes (Touch / Orbit / Move)
+    const maxR = 8.5 * trioBias.radiusMul;
+    targetOrbit.radius = Math.min(maxR, Math.max(0.85, targetOrbit.radius + e.deltaY * 0.0022));
   }
 
   function onTouchStart(e) {
     if (e.touches.length === 2) {
       const [a, b] = e.touches;
       pinchStartDist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    } else if (e.touches[0]) {
+      updatePointer(e.touches[0].clientX, e.touches[0].clientY);
     }
   }
 
@@ -337,10 +400,18 @@ export function createControls({
       const [a, b] = e.touches;
       const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
       if (pinchStartDist > 0) {
-        targetOrbit.radius = Math.min(5.8, Math.max(0.85, targetOrbit.radius + (pinchStartDist - dist) * 0.01));
+        const maxR = 8.5 * trioBias.radiusMul;
+        targetOrbit.radius = Math.min(maxR, Math.max(0.85, targetOrbit.radius + (pinchStartDist - dist) * 0.01));
         pinchStartDist = dist;
       }
+    } else if (e.touches[0]) {
+      updatePointer(e.touches[0].clientX, e.touches[0].clientY);
     }
+  }
+
+  function onPointerLeave() {
+    pointerIdleTimer = 0;
+    pointerActive = false;
   }
 
   function onClick() {
@@ -362,6 +433,7 @@ export function createControls({
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('touchstart', onTouchStart, { passive: true });
   canvas.addEventListener('touchmove', onTouchMove, { passive: true });
@@ -376,6 +448,11 @@ export function createControls({
   }
 
   function updateCamera(target, dt = 1 / 60) {
+    if (pointerIdleTimer > 0) {
+      pointerIdleTimer -= dt;
+      if (pointerIdleTimer <= 0) pointerActive = false;
+    }
+
     const damp = 1 - Math.exp(-8 * dt);
     orbit.theta += (targetOrbit.theta - orbit.theta) * damp;
     orbit.phi += (targetOrbit.phi - orbit.phi) * damp;
@@ -385,7 +462,7 @@ export function createControls({
 
     const tx = target?.position.x ?? 0;
     // Mobile sheet open: keep face/upper body in the clear viewport ABOVE the drawer.
-    // Look slightly below the subject so the head sits in the upper third of the frame.
+    // Closed drawer (lift=0): lookHeight centers head-to-toe + pedestal.
     const lift = drawerLift;
     const radiusScale = 1 - lift * 0.32;
     const radius = orbit.radius * radiusScale;
@@ -406,15 +483,24 @@ export function createControls({
     getMode,
     setCameraPreset,
     setDrawerLift,
+    spinToBackView,
+    setTrioCameraBias,
     pointerNDC,
     updateCamera,
     orbit,
     targetOrbit,
+    get pointerActive() {
+      return pointerActive;
+    },
+    get backView() {
+      return backView;
+    },
     dispose() {
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('touchstart', onTouchStart);
       canvas.removeEventListener('touchmove', onTouchMove);

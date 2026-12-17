@@ -5,6 +5,12 @@ import { createStudioAudio } from './studio/audio.js';
 import { createFxLayer, createGrabGizmos } from './studio/fx.js';
 import { createFireflyToy } from './studio/firefly.js';
 import {
+  stageLayoutFor,
+  pedestalScaleFor,
+  actionStagger,
+  trioCameraBias,
+} from './studio/trio-stage.js';
+import {
   createCharacterFromVRM,
   updateCharacter,
   setCharacterOutfit,
@@ -65,6 +71,8 @@ let windStrength = typeof saveData.wind === 'number' ? saveData.wind : 0.15;
 let fireflyOn = false;
 let lowG = Boolean(saveData.lowG);
 let frozen = false;
+/** @type {'solo'|'trio'} */
+let stageMode = 'solo';
 /** @type {ReturnType<typeof createHUD> | null} */
 let hud = null;
 /** @type {ReturnType<typeof createControls> | null} */
@@ -86,45 +94,98 @@ function burstNearHead(character, color) {
   fx.burstAt(v, color, 14);
 }
 
-function runQuickAction(kind) {
-  const c = characters[activeId];
-  const now = performance.now() / 1000;
+/**
+ * Run a Quick Play / Emote action on one character (used with trio stagger).
+ * @param {string} charId
+ * @param {string} kind
+ * @param {number} now
+ */
+function runActionOnCharacter(charId, kind, now) {
+  const c = characters[charId];
+  if (!c) return;
   if (kind === 'headpat') {
     pokeCharacter(c, 'hair', now);
-    audio.play('headpat');
     burstNearHead(c, '#ffe0b0');
   } else if (kind === 'cheek') {
     pokeCharacter(c, 'face', now);
-    audio.play('poke');
     burstNearHead(c, '#ffc0d0');
   } else if (kind === 'tickle') {
     pokeCharacter(c, 'waist', now);
-    audio.play('tickle');
     burstNearHead(c, '#e0ffc8');
   } else if (kind === 'twirl') {
     c.spinVel += 9;
     setCharacterPose(c, 'twirl', now);
-    activePose = 'twirl';
+    if (charId === activeId) activePose = 'twirl';
     gustCharacter(c, 0.85);
-    audio.play('twirl');
   } else if (kind === 'gust') {
     gustCharacter(c, 1.35);
-    audio.play('gust');
   } else if (kind === 'hop') {
     hopCharacter(c);
-    audio.play('tickle');
     burstNearHead(c, '#ffe8c0');
   } else if (kind === 'petals') {
-    const kindPetals = studio.backdropId === 'starlight' ? 'stars' : 'petals';
-    fx.startPetalShower(5, kindPetals);
     setCharacterExpression(c, 'happy', now);
     c.blushBoost = Math.min(1, c.blushBoost + 0.25);
-    // Look up in delight
     c.lookTarget.position.y += 0.35;
-    audio.play('gust');
-    burstNearHead(c, kindPetals === 'stars' ? '#d0e4ff' : '#ffc0d8');
+    burstNearHead(c, studio.backdropId === 'starlight' ? '#d0e4ff' : '#ffc0d8');
+  } else if (kind.startsWith('emote:')) {
+    playCharacterEmote(c, kind.slice(6));
   }
-  hud?.setMood(c.mood.value);
+}
+
+function runQuickAction(kind) {
+  const now = performance.now() / 1000;
+  const targets = stageMode === 'trio' ? [...CHARACTER_IDS] : [activeId];
+  const delays = stageMode === 'trio' ? actionStagger(activeId) : { [activeId]: 0 };
+
+  if (kind === 'petals') {
+    const kindPetals = studio.backdropId === 'starlight' ? 'stars' : 'petals';
+    fx.startPetalShower(5, kindPetals);
+  }
+
+  for (const id of targets) {
+    const delay = (delays[id] ?? 0) * 1000;
+    if (delay <= 0) runActionOnCharacter(id, kind, now);
+    else setTimeout(() => runActionOnCharacter(id, kind, performance.now() / 1000), delay);
+  }
+
+  if (!kind.startsWith('emote:')) {
+    if (kind === 'headpat') audio.play('headpat');
+    else if (kind === 'cheek') audio.play('poke');
+    else if (kind === 'tickle' || kind === 'hop') audio.play('tickle');
+    else if (kind === 'twirl') audio.play('twirl');
+    else if (kind === 'gust' || kind === 'petals') audio.play('gust');
+  }
+
+  hud?.setMood(characters[activeId].mood.value);
+  hud?.refresh();
+}
+
+function applyStageLayout(immediate = false) {
+  const layout = stageLayoutFor(stageMode, activeId);
+  for (const id of CHARACTER_IDS) {
+    const c = characters[id];
+    if (!c) continue;
+    const L = layout[id];
+    c.group.visible = stageMode === 'trio' || id === activeId;
+    c._stageTarget = { ...L };
+    if (immediate) {
+      c.stagePos = { x: L.x, z: L.z };
+      c.stageYaw = L.yaw;
+      c.stageScale = L.scale;
+      c.group.position.x = L.x + c.worldOffset.x;
+      c.group.position.z = L.z + c.worldOffset.z;
+      c.group.rotation.y = L.yaw + c.facing;
+      c.group.scale.setScalar(L.scale);
+    }
+  }
+  studio.setPedestalScale(pedestalScaleFor(stageMode));
+  controls?.setTrioCameraBias(trioCameraBias(stageMode));
+  applyCameraPreset(cameraPreset);
+}
+
+function setStageMode(mode) {
+  stageMode = mode === 'trio' ? 'trio' : 'solo';
+  applyStageLayout(false);
   hud?.refresh();
 }
 
@@ -147,7 +208,9 @@ function syncSaveCharacter() {
 
 function selectCharacter(id) {
   if (!characters[id] || id === activeId) return;
-  characters[activeId].group.visible = false;
+  if (stageMode !== 'trio') {
+    characters[activeId].group.visible = false;
+  }
   activeId = id;
   characters[activeId].group.visible = true;
   activePose = characters[activeId].poseBlend.activeId;
@@ -155,6 +218,7 @@ function selectCharacter(id) {
   setCharacterWind(characters[activeId], windStrength);
   setCharacterFrozen(characters[activeId], frozen);
   setCharacterLowG(characters[activeId], lowG);
+  applyStageLayout(false);
   syncSaveCharacter();
   hud?.refresh();
 }
@@ -192,6 +256,9 @@ async function boot() {
     canvas,
     camera: studio.camera,
     getCharacter: () => characters[activeId],
+    getCharacters: () => characters,
+    getStageMode: () => stageMode,
+    onSelectCharacter: (id) => selectCharacter(id),
     getGizmoInteractables: () => gizmos.getInteractables(),
     onMoodChange: () => {
       hud?.setMood(characters[activeId].mood.value);
@@ -214,6 +281,7 @@ async function boot() {
       gizmos.sync(characters[activeId]?.vrm, mode === 'move', null, studio.camera);
     },
   });
+  applyStageLayout(true);
   applyCameraPreset(cameraPreset);
   window.addEventListener('resize', () => applyCameraPreset(cameraPreset));
 
@@ -235,8 +303,11 @@ async function boot() {
     getEmote: () => activeEmote,
     getFineTune: () => characters[activeId]?.fineTune,
     getSavedLooks: () => savedLooks.load(),
+    getStageMode: () => stageMode,
+    setStageMode,
     setMode: (mode) => controls?.setMode(mode),
     setDrawerLift: (v) => controls?.setDrawerLift?.(v),
+    spinToBackView: () => controls?.spinToBackView?.(),
     selectCharacter,
     setMood: (value) => {
       characters[activeId].mood = setMoodValue(characters[activeId].mood, value);
@@ -244,6 +315,18 @@ async function boot() {
     },
     setBlush: (blush) => {
       setCharacterBlush(characters[activeId], blush);
+      syncSaveCharacter();
+      hud?.refresh();
+    },
+    setHairSheen: (v) => {
+      const c = characters[activeId];
+      setCharacterOutfit(c, validateOutfit({ ...c.outfit, hairSheen: v }).outfit);
+      syncSaveCharacter();
+      hud?.refresh();
+    },
+    setFabricShimmer: (on) => {
+      const c = characters[activeId];
+      setCharacterOutfit(c, validateOutfit({ ...c.outfit, fabricShimmer: on }).outfit);
       syncSaveCharacter();
       hud?.refresh();
     },
@@ -324,7 +407,11 @@ async function boot() {
     },
     playEmote: (id) => {
       activeEmote = id;
-      playCharacterEmote(characters[activeId], id);
+      if (stageMode === 'trio') {
+        runQuickAction(`emote:${id}`);
+      } else {
+        playCharacterEmote(characters[activeId], id);
+      }
       if (id === 'magic-cast') {
         setTimeout(() => fx.burstAt(new THREE.Vector3(0.2, 1.6, 0.3), '#ffe8a0', 20), 900);
         setTimeout(() => fx.startPetalShower(2.2, 'stars'), 1000);
@@ -421,26 +508,29 @@ async function boot() {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const character = characters[activeId];
+    const updateIds = stageMode === 'trio' ? CHARACTER_IDS : [activeId];
 
+    const pointerOn = Boolean(controls?.pointerActive);
     if (fireflyOn) {
-      firefly.followPointer(controls?.pointerNDC, studio.camera, character.group);
+      firefly.followPointer(controls?.pointerNDC, studio.camera, character.group, pointerOn);
+      if (!pointerOn) firefly.setPointerActive?.(false);
     }
     const fly = firefly.update(dt, character.group, character.vrm);
 
-    updateCharacter(character, dt, {
-      pointerNDC: controls?.pointerNDC,
-      now: now / 1000,
-      camera: studio.camera,
-      fireflyWorldPos: fireflyOn ? fly.worldPos : null,
-      fireflyNearFace: fireflyOn && fly.nearFace,
-    });
-    if (character._emoteSparkle) {
-      character._emoteSparkle = false;
-      burstNearHead(character, '#ffe8a0');
-      fx.startPetalShower(1.8, 'stars');
-    }
-    if (character.emote?.done && activeEmote && character.emote.activeId == null) {
-      // keep last emote id for UI highlight until another plays
+    for (const id of updateIds) {
+      const c = characters[id];
+      updateCharacter(c, dt, {
+        pointerNDC: id === activeId ? controls?.pointerNDC : null,
+        now: now / 1000,
+        camera: studio.camera,
+        fireflyWorldPos: fireflyOn && id === activeId ? fly.worldPos : null,
+        fireflyNearFace: fireflyOn && id === activeId && fly.nearFace,
+      });
+      if (c._emoteSparkle) {
+        c._emoteSparkle = false;
+        burstNearHead(c, '#ffe8a0');
+        if (id === activeId) fx.startPetalShower(1.8, 'stars');
+      }
     }
     controls?.updateCamera(character.group, dt);
     gizmos.sync(character.vrm, controls?.getMode() === 'move', null, studio.camera);
@@ -489,6 +579,8 @@ async function boot() {
       hud?.refresh();
     },
     setMode: (m) => controls?.setMode(m),
+    setStageMode,
+    getStageMode: () => stageMode,
     windGust: () => runQuickAction('gust'),
     hop: () => runQuickAction('hop'),
     setWind: (v) => {
@@ -503,6 +595,7 @@ async function boot() {
       cameraPreset = p;
       applyCameraPreset(p);
     },
+    spinToBackView: () => controls?.spinToBackView?.(),
     setKeyLightAngle: (d) => studio.setKeyLightAngle(d),
     setRimGlow: (v) => studio.setRimGlow(v),
     setFirefly: (on) => {
@@ -522,11 +615,22 @@ async function boot() {
     },
     playEmote: (id) => {
       activeEmote = id;
-      playCharacterEmote(characters[activeId], id);
+      if (stageMode === 'trio') runQuickAction(`emote:${id}`);
+      else playCharacterEmote(characters[activeId], id);
       hud?.refresh();
     },
     setFineTune: (partial) => {
       setCharacterFineTune(characters[activeId], partial);
+    },
+    setHairSheen: (v) => {
+      const c = characters[activeId];
+      setCharacterOutfit(c, validateOutfit({ ...c.outfit, hairSheen: v }).outfit);
+      hud?.refresh();
+    },
+    setFabricShimmer: (on) => {
+      const c = characters[activeId];
+      setCharacterOutfit(c, validateOutfit({ ...c.outfit, fabricShimmer: on }).outfit);
+      hud?.refresh();
     },
     petalShower: () => runQuickAction('petals'),
     setDrawerLift: (v) => controls?.setDrawerLift?.(v),

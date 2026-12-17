@@ -13,16 +13,26 @@ import {
 } from '../src/core/wardrobe-catalog.js';
 
 describe('multi-slot accessory stacking', () => {
-  it('defines four clean slots with layered item pools', () => {
-    expect(ACCESSORY_SLOTS.map((s) => s.id)).toEqual(['head', 'face', 'back', 'hand']);
+  it('defines layered accessory slots with item pools', () => {
+    expect(ACCESSORY_SLOTS.map((s) => s.id)).toEqual([
+      'head',
+      'face',
+      'back',
+      'shoulders',
+      'hips',
+      'hand',
+    ]);
     expect(ACCESSORY_SLOTS[0].items).toContain('acc-circlet');
     expect(ACCESSORY_SLOTS[1].items).toContain('acc-choker');
     expect(ACCESSORY_SLOTS[2].items).toContain('acc-wings');
-    expect(ACCESSORY_SLOTS[3].items).toContain('acc-wand');
+    expect(ACCESSORY_SLOTS[3].items).toContain('acc-shawl');
+    expect(ACCESSORY_SLOTS[4].items).toContain('acc-sash');
+    expect(ACCESSORY_SLOTS[5].items).toContain('acc-wand');
   });
 
   it('stacks circlet + choker + wings + wand simultaneously', () => {
     const accessories = {
+      ...emptyAccessorySlots(),
       head: 'acc-circlet',
       face: 'acc-choker',
       back: 'acc-wings',
@@ -69,7 +79,14 @@ describe('multi-slot accessory stacking', () => {
     const base = starterOutfit('sera');
     const next = randomizeLook(base, rng);
     expect(validateOutfit(next).ok).toBe(true);
-    expect(Object.keys(next.accessories)).toEqual(['head', 'face', 'back', 'hand']);
+    expect(Object.keys(next.accessories)).toEqual([
+      'head',
+      'face',
+      'back',
+      'shoulders',
+      'hips',
+      'hand',
+    ]);
     const randomSlots = randomizeAccessorySlots(rng);
     expect(ACCESSORY_SLOTS.every((s) => s.items.includes(randomSlots[s.id]))).toBe(true);
   });

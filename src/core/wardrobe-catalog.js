@@ -40,6 +40,16 @@ export const ACCESSORY_SLOTS = Object.freeze([
     items: Object.freeze(['acc-none', 'acc-capelet', 'acc-wings']),
   },
   {
+    id: 'shoulders',
+    label: 'Back / Shoulders',
+    items: Object.freeze(['acc-none', 'acc-shawl']),
+  },
+  {
+    id: 'hips',
+    label: 'Hips / Waist',
+    items: Object.freeze(['acc-none', 'acc-sash']),
+  },
+  {
     id: 'hand',
     label: 'Hand',
     items: Object.freeze(['acc-none', 'acc-wand']),
@@ -52,7 +62,14 @@ const SLOT_IDS = ACCESSORY_SLOTS.map((s) => s.id);
  * @returns {Record<string, string>}
  */
 export function emptyAccessorySlots() {
-  return { head: 'acc-none', face: 'acc-none', back: 'acc-none', hand: 'acc-none' };
+  return {
+    head: 'acc-none',
+    face: 'acc-none',
+    back: 'acc-none',
+    shoulders: 'acc-none',
+    hips: 'acc-none',
+    hand: 'acc-none',
+  };
 }
 
 /**
@@ -69,9 +86,11 @@ export function slotsFromAccessoryId(accessoryId) {
       return slots;
     }
   }
-  // Orphans (scarf/earrings) park in the closest slot for visibility
+  // Orphans park in the closest slot for visibility
   if (accessoryId === 'acc-earrings') slots.head = accessoryId;
   else if (accessoryId === 'acc-scarf') slots.face = accessoryId;
+  else if (accessoryId === 'acc-shawl') slots.shoulders = accessoryId;
+  else if (accessoryId === 'acc-sash') slots.hips = accessoryId;
   else slots.head = accessoryId;
   return slots;
 }
@@ -200,6 +219,8 @@ export const WARDROBE_ITEMS = Object.freeze([
   { id: 'acc-wings', name: 'Fairy Wings', category: 'accessory', tags: ['fantasy'], defaultColor: '#e8e0f8', defaultFinish: 'silk' },
   { id: 'acc-wand', name: 'Star Wand', category: 'accessory', tags: ['fantasy'], defaultColor: '#e0c35a', defaultFinish: 'metallic' },
   { id: 'acc-capelet', name: 'Capelet', category: 'accessory', tags: ['fantasy'], physics: 'sway', defaultColor: '#6b3a5a', defaultFinish: 'silk' },
+  { id: 'acc-shawl', name: 'Lace Shoulder Shawl', category: 'accessory', tags: ['fantasy'], defaultColor: '#f0d8e8', defaultFinish: 'silk' },
+  { id: 'acc-sash', name: 'Waist Ribbon Sash', category: 'accessory', tags: ['fantasy'], defaultColor: '#c45c7a', defaultFinish: 'silk' },
   { id: 'acc-scarf', name: 'Scarf', category: 'accessory', physics: 'sway', defaultColor: '#5a7ec4', defaultFinish: 'silk' },
   { id: 'acc-earrings', name: 'Drop Earrings', category: 'accessory', defaultColor: '#e0c35a', defaultFinish: 'metallic' },
 ]);
@@ -513,6 +534,8 @@ export function presetsForCharacter(characterId) {
  *   colors: Record<string, string>,
  *   finishes: Record<string, string>,
  *   blush?: number,
+ *   hairSheen?: number,
+ *   fabricShimmer?: boolean,
  * }} Outfit
  */
 
@@ -531,6 +554,8 @@ export function defaultOutfit() {
     colors: {},
     finishes: {},
     blush: 0.2,
+    hairSheen: 0.45,
+    fabricShimmer: false,
   };
 }
 
@@ -579,6 +604,11 @@ export function validateOutfit(outfit) {
     colors: { ...(outfit?.colors ?? {}) },
     finishes: { ...(outfit?.finishes ?? {}) },
     blush: typeof outfit?.blush === 'number' ? Math.min(1, Math.max(0, outfit.blush)) : base.blush,
+    hairSheen:
+      typeof outfit?.hairSheen === 'number'
+        ? Math.min(1, Math.max(0, outfit.hairSheen))
+        : base.hairSheen,
+    fabricShimmer: Boolean(outfit?.fabricShimmer ?? base.fabricShimmer),
   };
 
   // Migrate legacy single accessory → multi-slot when slots are all empty
