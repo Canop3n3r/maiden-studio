@@ -596,12 +596,16 @@ function applyLimbOffsets(joints, character) {
     joints[`${side}_hand`] = addJoint(joints[`${side}_hand`], { x: dx * 0.3, y: dy * 0.2 });
   }
 
-  // Persist held sculpt offsets
+  // Persist held sculpt offsets — key by limb+side so L/R hands don't overwrite
   if (pull.holdPose && !pull.grabPoint && pull.limb) {
-    character.limbOffsets[pull.limb] = { dx, dy, dz, side: pull.limbSide };
+    const key = `${pull.limb}_${pull.limbSide || 'mid'}`;
+    character.limbOffsets[key] = { dx, dy, dz, side: pull.limbSide, limb: pull.limb };
   }
-  for (const [limb, off] of Object.entries(character.limbOffsets)) {
-    if (pull.grabPoint && pull.limb === limb) continue;
+  for (const [key, off] of Object.entries(character.limbOffsets)) {
+    const limb = off.limb || key.split('_')[0];
+    if (pull.grabPoint && pull.limb === limb && (pull.limbSide || 'mid') === (off.side || 'mid')) {
+      continue;
+    }
     if (limb === 'head' || limb === 'hair' || limb === 'face') {
       joints.head = addJoint(joints.head, { x: -off.dy * 1.2, y: off.dx * 1.4 });
     } else {
