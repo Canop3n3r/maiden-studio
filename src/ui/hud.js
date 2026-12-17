@@ -103,6 +103,7 @@ export function createHUD(api) {
   document.querySelectorAll('.camera-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.camera-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      document.getElementById('btn-back-view')?.classList.remove('active');
       api.setCameraPreset?.(btn.dataset.camera);
     });
   });
@@ -110,6 +111,9 @@ export function createHUD(api) {
   document.getElementById('btn-back-view')?.addEventListener('click', () => {
     const on = api.spinToBackView?.();
     document.getElementById('btn-back-view')?.classList.toggle('active', Boolean(on));
+    if (on) {
+      document.querySelectorAll('.camera-btn').forEach((b) => b.classList.remove('active'));
+    }
   });
 
   document.querySelectorAll('.stage-btn').forEach((btn) => {
@@ -655,6 +659,7 @@ export function createHUD(api) {
       btn.textContent = p.name;
       btn.addEventListener('click', () => {
         api.setCameraPreset?.(p.id);
+        document.getElementById('btn-back-view')?.classList.remove('active');
         document.querySelectorAll('.camera-btn').forEach((b) => {
           b.classList.toggle('active', b.dataset.camera === p.id);
         });
