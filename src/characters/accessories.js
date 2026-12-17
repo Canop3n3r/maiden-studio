@@ -194,47 +194,100 @@ function halo(color, finish) {
   return g;
 }
 
+/**
+ * Procedural translucent butterfly/fairy wing texture (offscreen canvas).
+ * @param {THREE.Color} color
+ */
+function makeWingTexture(color) {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+
+  // Scalloped butterfly wing silhouette
+  ctx.beginPath();
+  ctx.moveTo(18, 128);
+  ctx.bezierCurveTo(30, 40, 110, 20, 150, 55);
+  ctx.bezierCurveTo(190, 20, 240, 50, 248, 100);
+  ctx.bezierCurveTo(250, 130, 230, 150, 200, 155);
+  ctx.bezierCurveTo(230, 170, 245, 200, 230, 230);
+  ctx.bezierCurveTo(200, 250, 150, 230, 130, 200);
+  ctx.bezierCurveTo(100, 240, 50, 220, 30, 180);
+  ctx.bezierCurveTo(18, 160, 16, 140, 18, 128);
+  ctx.closePath();
+
+  const grd = ctx.createLinearGradient(20, 40, 240, 220);
+  const c = `#${color.getHexString()}`;
+  grd.addColorStop(0, 'rgba(255,255,255,0.55)');
+  grd.addColorStop(0.35, c);
+  grd.addColorStop(0.7, 'rgba(200,180,255,0.55)');
+  grd.addColorStop(1, 'rgba(255,240,255,0.35)');
+  ctx.fillStyle = grd;
+  ctx.fill();
+
+  // Delicate glowing veins
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 1.4;
+  const veins = [
+    [22, 128, 200, 90],
+    [22, 128, 190, 160],
+    [22, 128, 160, 210],
+    [80, 100, 180, 60],
+    [90, 140, 210, 130],
+    [70, 160, 170, 200],
+  ];
+  for (const [x0, y0, x1, y1] of veins) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) / 2 + 20, (y0 + y1) / 2 - 10, x1, y1);
+    ctx.stroke();
+  }
+
+  // Soft edge glow
+  ctx.strokeStyle = 'rgba(255,230,255,0.45)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function wings(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-wings';
-  const m = mat(color, finish, {
+  g.userData.flutter = true;
+  const tex = makeWingTexture(color);
+  const m = new THREE.MeshStandardMaterial({
+    map: tex,
     transparent: true,
-    opacity: 0.62,
-    emissive: '#e8e0ff',
-    emissiveIntensity: 0.18,
+    opacity: 0.82,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    roughness: 0.35,
+    metalness: 0.08,
+    emissive: new THREE.Color('#e8e0ff'),
+    emissiveIntensity: 0.22,
+    color: new THREE.Color('#ffffff'),
   });
-  const vein = mat(color.clone().multiplyScalar(0.7), finish, {
-    transparent: true,
-    opacity: 0.8,
-    emissive: '#fff0ff',
-    emissiveIntensity: 0.1,
-  });
+  void finish;
   for (const side of [-1, 1]) {
     const wing = new THREE.Group();
-    // Upper lobe
-    const upper = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 18, 14, 0, Math.PI * 0.95, 0, Math.PI * 0.58),
-      m,
-    );
-    upper.scale.set(0.32, 1.15, 0.78);
-    // Lower lobe (butterfly shape)
-    const lower = new THREE.Mesh(
-      new THREE.SphereGeometry(0.12, 14, 12, 0, Math.PI * 0.95, 0, Math.PI * 0.55),
-      m,
-    );
-    lower.scale.set(0.28, 0.85, 0.65);
-    lower.position.set(side * 0.02, -0.1, 0.02);
-    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.002, 0.22, 6), vein);
-    spine.rotation.z = side * 0.28;
-    spine.position.set(side * 0.01, 0.0, 0);
-    wing.add(upper, lower, spine);
-    wing.position.set(side * 0.12, 0.06, -0.12);
-    wing.rotation.y = side * 0.55;
-    wing.rotation.z = side * -0.28;
-    wing.rotation.x = -0.12;
+    wing.userData.flutterSide = side;
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.42), m.clone());
+    pane.material.map = tex;
+    if (side < 0) pane.scale.x = -1;
+    wing.add(pane);
+    wing.position.set(side * 0.1, 0.08, -0.14);
+    wing.rotation.y = side * 0.65;
+    wing.rotation.z = side * -0.22;
+    wing.rotation.x = -0.08;
     g.add(wing);
   }
-  g.scale.setScalar(1.22);
+  g.scale.setScalar(1.35);
   return g;
 }
 
@@ -265,42 +318,84 @@ function wand(color, finish) {
   return g;
 }
 
-function laceShawl(color, finish) {
+/** Delicate pearl & crystal necklace — curved beads on the neck, zero saucer. */
+function pearlNecklace(color, finish) {
   const g = new THREE.Group();
-  g.name = 'acc-shawl';
-  const m = mat(color, finish, { transparent: true, opacity: 0.78 });
-  const drape = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 20, 12, 0, Math.PI * 2, 0.2, Math.PI * 0.35),
-    m,
-  );
-  drape.scale.set(1.05, 0.55, 0.72);
-  drape.position.set(0, 0.02, -0.02);
-  drape.rotation.x = 0.15;
-  const fringeL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.02), m);
-  fringeL.position.set(-0.12, -0.08, 0.06);
-  fringeL.rotation.z = 0.25;
-  const fringeR = fringeL.clone();
-  fringeR.position.x = 0.12;
-  fringeR.rotation.z = -0.25;
-  g.add(drape, fringeL, fringeR);
+  g.name = 'acc-pearl-necklace';
+  const pearl = mat(new THREE.Color('#f8f4f0'), 'silk', {
+    emissive: '#fff8f0',
+    emissiveIntensity: 0.12,
+  });
+  const crystal = mat(color, finish === 'matte' ? 'metallic' : finish, {
+    emissive: '#fff0c8',
+    emissiveIntensity: 0.35,
+  });
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    const a = -0.95 + t * 1.9; // front collar arc only
+    const bead = new THREE.Mesh(
+      new THREE.SphereGeometry(i % 4 === 2 ? 0.007 : 0.005, 10, 8),
+      i % 4 === 2 ? crystal : pearl,
+    );
+    bead.position.set(Math.sin(a) * 0.055, 0.02 + Math.cos(a) * 0.012 - 0.02, 0.035 + Math.cos(a) * 0.02);
+    g.add(bead);
+  }
+  // Center crystal drop
+  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.01, 0), crystal);
+  drop.position.set(0, -0.015, 0.055);
+  g.add(drop);
+  g.position.set(0, -0.01, 0);
   return g;
 }
 
-function waistSash(color, finish) {
+/** Neatly sculpted silk bow with soft angled tails at the lower back. */
+function backSilkBow(color, finish) {
   const g = new THREE.Group();
-  g.name = 'acc-sash';
+  g.name = 'acc-back-bow';
   const m = mat(color, finish);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 8, 36), m);
-  band.rotation.x = Math.PI / 2;
-  band.scale.set(1, 0.85, 1);
-  const bow = ribbonLoop(m, 1.4, 0.9, 0.6);
-  bow.position.set(0.1, 0.02, 0.1);
-  bow.rotation.y = -0.4;
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.18, 0.008), m);
-  tail.position.set(0.12, -0.1, 0.08);
-  tail.rotation.z = -0.2;
-  g.add(band, bow, tail);
-  g.position.set(0, 0.02, 0);
+  const mDark = mat(color.clone().multiplyScalar(0.82), finish);
+  const left = ribbonLoop(m, 1.35, 0.95, 0.55);
+  left.position.set(-0.035, 0.02, 0);
+  left.rotation.z = 0.35;
+  left.rotation.y = 0.2;
+  const right = ribbonLoop(m, 1.35, 0.95, 0.55);
+  right.position.set(0.035, 0.02, 0);
+  right.rotation.z = -0.35;
+  right.rotation.y = -0.2;
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), mDark);
+  knot.scale.set(1.1, 0.85, 0.9);
+  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.006), m);
+  tailL.position.set(-0.03, -0.09, 0.01);
+  tailL.rotation.z = 0.35;
+  tailL.rotation.x = 0.15;
+  const tailR = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.18, 0.006), m);
+  tailR.position.set(0.035, -0.1, 0.01);
+  tailR.rotation.z = -0.28;
+  tailR.rotation.x = 0.12;
+  g.add(left, right, knot, tailL, tailR);
+  // Lower back / hips, facing rearward
+  g.position.set(0, 0.05, -0.08);
+  g.rotation.y = Math.PI;
+  return g;
+}
+
+/** Three tiny glowing star crystals orbiting softly in 3D. */
+function orbitStars(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-orbit-stars';
+  g.userData.orbitStars = true;
+  const starMat = mat(color, finish === 'matte' ? 'metallic' : finish, {
+    emissive: '#fff0a0',
+    emissiveIntensity: 0.7,
+  });
+  for (let i = 0; i < 3; i++) {
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.016, 0), starMat);
+    star.userData.orbitIndex = i;
+    star.userData.orbitPhase = (i / 3) * Math.PI * 2;
+    g.add(star);
+  }
+  g.position.set(0, 0.15, 0);
   return g;
 }
 
@@ -362,11 +457,50 @@ export const ACCESSORY_DEFS = [
   { id: 'acc-wings', name: 'Fairy Wings', bone: BONE.UpperChest, build: wings },
   { id: 'acc-wand', name: 'Star Wand', bone: BONE.RightHand, build: wand },
   { id: 'acc-capelet', name: 'Capelet', bone: BONE.Chest, build: capelet },
-  { id: 'acc-shawl', name: 'Lace Shoulder Shawl', bone: BONE.UpperChest, build: laceShawl },
-  { id: 'acc-sash', name: 'Waist Ribbon Sash', bone: BONE.Hips, build: waistSash },
+  { id: 'acc-pearl-necklace', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
+  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.Hips, build: backSilkBow },
+  { id: 'acc-orbit-stars', name: 'Orbiting Star Charms', bone: BONE.UpperChest, build: orbitStars },
+  // Legacy aliases (migrate UFO shawl/sash → new luxury pieces)
+  { id: 'acc-shawl', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
+  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.Hips, build: backSilkBow },
   { id: 'acc-scarf', name: 'Scarf', bone: BONE.Neck, build: scarf },
   { id: 'acc-earrings', name: 'Drop Earrings', bone: BONE.Head, build: earrings },
 ];
+
+/**
+ * Animate fluttering wings + orbiting star charms attached to a VRM.
+ * @param {import('@pixiv/three-vrm').VRM} vrm
+ * @param {number} dt
+ * @param {number} time
+ */
+export function updateAccessoryMotion(vrm, dt, time) {
+  if (!vrm?.scene) return;
+  vrm.scene.traverse((obj) => {
+    if (obj.userData?.flutter) {
+      for (const child of obj.children) {
+        if (child.userData?.flutterSide == null) continue;
+        const side = child.userData.flutterSide;
+        const flap = Math.sin(time * 2.4 + side) * 0.12;
+        child.rotation.y = side * (0.65 + flap);
+        child.rotation.z = side * (-0.22 + flap * 0.35);
+      }
+    }
+    if (obj.userData?.orbitStars) {
+      for (const child of obj.children) {
+        if (child.userData?.orbitIndex == null) continue;
+        const phase = (child.userData.orbitPhase ?? 0) + time * 1.1;
+        const r = 0.22 + (child.userData.orbitIndex % 2) * 0.04;
+        child.position.set(
+          Math.cos(phase) * r,
+          0.05 + Math.sin(phase * 1.7) * 0.08,
+          Math.sin(phase) * r * 0.7 - 0.05,
+        );
+        child.rotation.y += dt * 2;
+        child.rotation.x += dt * 1.2;
+      }
+    }
+  });
+}
 
 /**
  * @param {string} id
@@ -453,13 +587,16 @@ export function applyAccessories(vrm, slotsOrId, hex = '#c45c5c', finish = 'silk
     for (const id of slotsOrId) {
       const def = getAccessoryDef(id);
       const slot =
-        def?.id === 'acc-choker' || def?.id === 'acc-glasses'
+        def?.id === 'acc-choker' ||
+        def?.id === 'acc-glasses' ||
+        def?.id === 'acc-pearl-necklace' ||
+        def?.id === 'acc-shawl'
           ? 'face'
           : def?.id === 'acc-wings' || def?.id === 'acc-capelet'
             ? 'back'
-            : def?.id === 'acc-shawl'
+            : def?.id === 'acc-orbit-stars'
               ? 'shoulders'
-              : def?.id === 'acc-sash'
+              : def?.id === 'acc-back-bow' || def?.id === 'acc-sash'
                 ? 'hips'
                 : def?.id === 'acc-wand'
                   ? 'hand'

@@ -134,6 +134,7 @@ export function applyLookdev(vrm, characterId, outfit = null, opts = {}) {
   const blush = opts.blush ?? outfit?.blush ?? profile.blush;
   const hairSheen = opts.hairSheen ?? outfit?.hairSheen ?? 0.45;
   const fabricShimmer = opts.fabricShimmer ?? outfit?.fabricShimmer ?? false;
+  const eyeSparkle = opts.eyeSparkle ?? outfit?.eyeSparkle ?? 0.35;
 
   vrm.scene.traverse((obj) => {
     if (!obj.isMesh && !obj.isSkinnedMesh) return;
@@ -199,12 +200,20 @@ export function applyLookdev(vrm, characterId, outfit = null, opts = {}) {
         }
         case 'eye':
           mat.color.copy(softTint(base, eyeColor, 0.95));
+          if (mat.emissive) {
+            mat.emissive.copy(eyeColor).lerp(new THREE.Color('#ffffff'), 0.35);
+            mat.emissiveIntensity = 0.04 + eyeSparkle * 0.45;
+          }
           break;
         case 'eyewhite':
           mat.color.set('#fff8f2');
           break;
         case 'eyehighlight':
           mat.color.set('#ffffff');
+          if (mat.emissive) {
+            mat.emissive.set('#ffffff');
+            mat.emissiveIntensity = 0.15 + eyeSparkle * 0.65;
+          }
           break;
         case 'lip':
           mat.color.copy(softTint(base, lipColor, 0.8));

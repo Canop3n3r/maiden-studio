@@ -714,6 +714,43 @@ body {
   }
 }
 
+.onboarding-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(28, 22, 30, 0.78);
+  border: 1px solid rgba(212, 168, 140, 0.35);
+  color: rgba(255, 246, 240, 0.92);
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  backdrop-filter: blur(10px);
+  animation: hint-fade 5s ease forwards;
+}
+
+.onboarding-hint.hidden {
+  display: none;
+}
+
+@keyframes hint-fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.photo-mode .onboarding-hint {
+  display: none;
+}
+
 @media (max-width: 420px) {
   .hud {
     --hud-pad: 8px;

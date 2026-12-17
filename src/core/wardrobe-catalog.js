@@ -32,7 +32,7 @@ export const ACCESSORY_SLOTS = Object.freeze([
   {
     id: 'face',
     label: 'Face & Neck',
-    items: Object.freeze(['acc-none', 'acc-glasses', 'acc-choker']),
+    items: Object.freeze(['acc-none', 'acc-glasses', 'acc-choker', 'acc-pearl-necklace']),
   },
   {
     id: 'back',
@@ -41,13 +41,13 @@ export const ACCESSORY_SLOTS = Object.freeze([
   },
   {
     id: 'shoulders',
-    label: 'Back / Shoulders',
-    items: Object.freeze(['acc-none', 'acc-shawl']),
+    label: 'Aura / Orbit',
+    items: Object.freeze(['acc-none', 'acc-orbit-stars']),
   },
   {
     id: 'hips',
     label: 'Hips / Waist',
-    items: Object.freeze(['acc-none', 'acc-sash']),
+    items: Object.freeze(['acc-none', 'acc-back-bow']),
   },
   {
     id: 'hand',
@@ -89,8 +89,11 @@ export function slotsFromAccessoryId(accessoryId) {
   // Orphans park in the closest slot for visibility
   if (accessoryId === 'acc-earrings') slots.head = accessoryId;
   else if (accessoryId === 'acc-scarf') slots.face = accessoryId;
-  else if (accessoryId === 'acc-shawl') slots.shoulders = accessoryId;
-  else if (accessoryId === 'acc-sash') slots.hips = accessoryId;
+  else if (accessoryId === 'acc-shawl' || accessoryId === 'acc-pearl-necklace') {
+    slots.face = 'acc-pearl-necklace';
+  } else if (accessoryId === 'acc-sash' || accessoryId === 'acc-back-bow') {
+    slots.hips = 'acc-back-bow';
+  } else if (accessoryId === 'acc-orbit-stars') slots.shoulders = accessoryId;
   else slots.head = accessoryId;
   return slots;
 }
@@ -219,8 +222,30 @@ export const WARDROBE_ITEMS = Object.freeze([
   { id: 'acc-wings', name: 'Fairy Wings', category: 'accessory', tags: ['fantasy'], defaultColor: '#e8e0f8', defaultFinish: 'silk' },
   { id: 'acc-wand', name: 'Star Wand', category: 'accessory', tags: ['fantasy'], defaultColor: '#e0c35a', defaultFinish: 'metallic' },
   { id: 'acc-capelet', name: 'Capelet', category: 'accessory', tags: ['fantasy'], physics: 'sway', defaultColor: '#6b3a5a', defaultFinish: 'silk' },
-  { id: 'acc-shawl', name: 'Lace Shoulder Shawl', category: 'accessory', tags: ['fantasy'], defaultColor: '#f0d8e8', defaultFinish: 'silk' },
-  { id: 'acc-sash', name: 'Waist Ribbon Sash', category: 'accessory', tags: ['fantasy'], defaultColor: '#c45c7a', defaultFinish: 'silk' },
+  {
+    id: 'acc-pearl-necklace',
+    name: 'Pearl & Crystal Necklace',
+    category: 'accessory',
+    tags: ['fantasy'],
+    defaultColor: '#e8d8f0',
+    defaultFinish: 'metallic',
+  },
+  {
+    id: 'acc-back-bow',
+    name: 'Back Silk Bow',
+    category: 'accessory',
+    tags: ['fantasy'],
+    defaultColor: '#c45c7a',
+    defaultFinish: 'silk',
+  },
+  {
+    id: 'acc-orbit-stars',
+    name: 'Orbiting Star Charms',
+    category: 'accessory',
+    tags: ['fantasy'],
+    defaultColor: '#ffe8a0',
+    defaultFinish: 'metallic',
+  },
   { id: 'acc-scarf', name: 'Scarf', category: 'accessory', physics: 'sway', defaultColor: '#5a7ec4', defaultFinish: 'silk' },
   { id: 'acc-earrings', name: 'Drop Earrings', category: 'accessory', defaultColor: '#e0c35a', defaultFinish: 'metallic' },
 ]);
@@ -556,6 +581,7 @@ export function defaultOutfit() {
     blush: 0.2,
     hairSheen: 0.45,
     fabricShimmer: false,
+    eyeSparkle: 0.35,
   };
 }
 
@@ -609,6 +635,10 @@ export function validateOutfit(outfit) {
         ? Math.min(1, Math.max(0, outfit.hairSheen))
         : base.hairSheen,
     fabricShimmer: Boolean(outfit?.fabricShimmer ?? base.fabricShimmer),
+    eyeSparkle:
+      typeof outfit?.eyeSparkle === 'number'
+        ? Math.min(1, Math.max(0, outfit.eyeSparkle))
+        : base.eyeSparkle,
   };
 
   // Migrate legacy single accessory → multi-slot when slots are all empty
@@ -617,9 +647,22 @@ export function validateOutfit(outfit) {
     next.accessories = slotsFromAccessoryId(next.accessory);
   }
 
+  // Migrate UFO shawl/sash IDs → pearl necklace / back bow
+  if (next.accessory === 'acc-shawl') next.accessory = 'acc-pearl-necklace';
+  if (next.accessory === 'acc-sash') next.accessory = 'acc-back-bow';
+  if (next.accessories.shoulders === 'acc-shawl') {
+    next.accessories.face =
+      next.accessories.face === 'acc-none' ? 'acc-pearl-necklace' : next.accessories.face;
+    next.accessories.shoulders = 'acc-none';
+  }
+  if (next.accessories.face === 'acc-shawl') next.accessories.face = 'acc-pearl-necklace';
+  if (next.accessories.hips === 'acc-sash') next.accessories.hips = 'acc-back-bow';
+
   for (const slot of ACCESSORY_SLOTS) {
     let id = next.accessories[slot.id] ?? 'acc-none';
     if (!id) id = 'acc-none';
+    if (id === 'acc-shawl') id = 'acc-pearl-necklace';
+    if (id === 'acc-sash') id = 'acc-back-bow';
     const item = getItem(id);
     if (!item || item.category !== 'accessory') {
       errors.push(`Unknown accessory for slot ${slot.id}: ${id}`);

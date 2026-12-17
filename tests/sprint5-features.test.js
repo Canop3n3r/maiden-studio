@@ -25,8 +25,8 @@ describe('multi-slot accessory stacking', () => {
     expect(ACCESSORY_SLOTS[0].items).toContain('acc-circlet');
     expect(ACCESSORY_SLOTS[1].items).toContain('acc-choker');
     expect(ACCESSORY_SLOTS[2].items).toContain('acc-wings');
-    expect(ACCESSORY_SLOTS[3].items).toContain('acc-shawl');
-    expect(ACCESSORY_SLOTS[4].items).toContain('acc-sash');
+    expect(ACCESSORY_SLOTS[3].items).toContain('acc-orbit-stars');
+    expect(ACCESSORY_SLOTS[4].items).toContain('acc-back-bow');
     expect(ACCESSORY_SLOTS[5].items).toContain('acc-wand');
   });
 

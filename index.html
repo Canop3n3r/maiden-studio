@@ -169,6 +169,12 @@
             </section>
 
             <section id="tab-wardrobe" class="tab-panel" role="tabpanel">
+              <div class="wardrobe-actions">
+                <button type="button" id="btn-undo-look" class="action-btn" disabled>Undo</button>
+                <button type="button" id="btn-redo-look" class="action-btn" disabled>Redo</button>
+              </div>
+              <p class="section-label">Style Themes</p>
+              <div id="theme-list" class="chip-grid"></div>
               <p class="section-label">Presets</p>
               <div id="preset-list" class="chip-grid"></div>
               <p class="section-label">Recolor</p>
@@ -188,6 +194,18 @@
                   max="100"
                   value="45"
                   aria-label="Hair Sheen"
+                />
+              </div>
+              <div class="blush-row">
+                <span class="mood-label">Eye Sparkle / Glow</span>
+                <input
+                  type="range"
+                  id="eye-sparkle-slider"
+                  class="mood-slider"
+                  min="0"
+                  max="100"
+                  value="35"
+                  aria-label="Eye Sparkle"
                 />
               </div>
               <label class="toggle-row pill-toggle-row">
@@ -280,6 +298,19 @@
                   <span class="pill-knob"></span>
                 </button>
               </label>
+              <label class="toggle-row pill-toggle-row">
+                <span>Auto-Showcase</span>
+                <button
+                  type="button"
+                  id="auto-showcase-toggle"
+                  class="pill-toggle"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Auto Showcase"
+                >
+                  <span class="pill-knob"></span>
+                </button>
+              </label>
               <p class="section-label">Lighting</p>
               <div class="blush-row">
                 <span class="mood-label">Key Angle</span>
@@ -315,8 +346,12 @@
       <button type="button" id="btn-show-hud" class="show-hud hidden" aria-label="Show HUD">☰</button>
       <div id="photo-exit" class="photo-exit hidden">
         <button type="button" id="btn-photo-freeze" class="action-btn">Freeze</button>
+        <button type="button" id="btn-photo-showcase" class="action-btn">Showcase</button>
         <button type="button" id="btn-photo-exit" class="action-btn">Exit Photo</button>
         <button type="button" id="btn-photo-save" class="action-btn primary">Download PNG</button>
+      </div>
+      <div id="onboarding-hint" class="onboarding-hint" aria-live="polite">
+        Tap or stroke to interact · Drag in Move mode to pose
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>
