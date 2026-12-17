@@ -34,7 +34,7 @@
       <canvas id="stage"></canvas>
       <div id="hud" class="hud">
         <header class="top-bar">
-          <h1 class="brand">Maiden Studio</h1>
+          <h1 class="brand"><span class="brand-badge">Maiden Studio</span></h1>
           <div class="top-actions">
             <div class="mode-toggle" role="group" aria-label="Interaction mode">
               <button type="button" data-mode="interact" class="mode-btn active" title="Poke &amp; Pull">
@@ -54,11 +54,11 @@
                 Face
               </button>
             </div>
+            <button type="button" id="btn-mute" class="icon-btn" title="Mute SFX" aria-label="Mute">♪</button>
             <button type="button" id="btn-photo" class="icon-btn" title="Photo Mode" aria-label="Photo Mode">
               ⌕
             </button>
-            <button type="button" id="btn-mute" class="icon-btn" title="Mute SFX" aria-label="Mute">♪</button>
-            <button type="button" id="btn-hide-hud" class="icon-btn" title="Hide HUD" aria-label="Hide HUD">
+            <button type="button" id="btn-hide-hud" class="icon-btn hide-hud-btn" title="Hide HUD" aria-label="Hide HUD">
               ◻
             </button>
           </div>
@@ -98,7 +98,12 @@
                 <button type="button" class="chip" data-quick="tickle">Tickle</button>
                 <button type="button" class="chip" data-quick="twirl">Twirl</button>
                 <button type="button" class="chip" data-quick="gust">Wind Gust</button>
+                <button type="button" class="chip" data-quick="hop">Hop / Bounce</button>
               </div>
+              <label class="toggle-row">
+                <input type="checkbox" id="firefly-toggle" />
+                <span>Firefly Toy</span>
+              </label>
               <p class="section-label">Saved Looks</p>
               <div id="saved-looks" class="chip-grid"></div>
               <div class="wardrobe-actions">
@@ -117,7 +122,11 @@
                 <input type="range" id="blush-slider" class="mood-slider" min="0" max="100" value="20" aria-label="Blush" />
               </div>
               <p class="section-label">Accessories</p>
-              <div id="accessory-list" class="chip-grid"></div>
+              <div id="accessory-slots" class="accessory-slots"></div>
+              <div class="wardrobe-actions">
+                <button type="button" id="btn-clear-acc" class="action-btn">Clear All</button>
+                <button type="button" id="btn-randomize-look" class="action-btn">Randomize Look</button>
+              </div>
               <div class="wardrobe-actions">
                 <button type="button" id="btn-surprise" class="action-btn">Surprise</button>
                 <button type="button" id="btn-save" class="action-btn primary">Save Look</button>
@@ -134,6 +143,7 @@
                 <span>Hold Pose (vs Spring Back)</span>
               </label>
               <div class="wardrobe-actions">
+                <button type="button" id="btn-freeze" class="action-btn">Freeze Frame</button>
                 <button type="button" id="btn-reset-pose" class="action-btn">Reset Pose</button>
                 <button type="button" id="btn-mirror-pose" class="action-btn">Mirror Pose</button>
               </div>
@@ -150,6 +160,31 @@
                 <input type="range" id="wind-slider" class="mood-slider" min="0" max="100" value="15" aria-label="Wind" />
               </div>
               <button type="button" id="btn-wind-gust" class="action-btn primary">Wind Gust</button>
+              <p class="section-label">Lighting</p>
+              <div class="blush-row">
+                <span class="mood-label">Key Angle</span>
+                <input
+                  type="range"
+                  id="key-light-slider"
+                  class="mood-slider"
+                  min="0"
+                  max="360"
+                  value="42"
+                  aria-label="Key Light Angle"
+                />
+              </div>
+              <div class="blush-row">
+                <span class="mood-label">Rim Glow</span>
+                <input
+                  type="range"
+                  id="rim-glow-slider"
+                  class="mood-slider"
+                  min="0"
+                  max="100"
+                  value="65"
+                  aria-label="Rim Glow"
+                />
+              </div>
             </section>
           </div>
         </aside>
@@ -159,6 +194,7 @@
 
       <button type="button" id="btn-show-hud" class="show-hud hidden" aria-label="Show HUD">☰</button>
       <div id="photo-exit" class="photo-exit hidden">
+        <button type="button" id="btn-photo-freeze" class="action-btn">Freeze</button>
         <button type="button" id="btn-photo-exit" class="action-btn">Exit Photo</button>
         <button type="button" id="btn-photo-save" class="action-btn primary">Download PNG</button>
       </div>

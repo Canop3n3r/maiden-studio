@@ -23,8 +23,9 @@ import {
 import { starterOutfit, getItem } from '../core/wardrobe-catalog.js';
 import { createSpring1D, impulse1D, stepSpring1D } from '../core/springs.js';
 import { applyLookdev, collectInteractables, refineZone, LOOKDEV } from './lookdev.js';
-import { applyAccessory } from './accessories.js';
+import { applyAccessories } from './accessories.js';
 import { createWindState, stepWind, windForce, triggerWindGust, setWindStrength } from '../core/wind.js';
+import { primaryAccessoryId } from '../core/wardrobe-catalog.js';
 
 /** Map our expression ids → VRM preset blend weights */
 const VRM_EXPR = {
@@ -75,11 +76,12 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
 
   const outfit = opts.outfit ?? starterOutfit(id);
   applyLookdev(vrm, id, outfit, { blush: outfit.blush });
-  applyAccessory(
+  const accId = primaryAccessoryId(outfit.accessories) || outfit.accessory;
+  applyAccessories(
     vrm,
-    outfit.accessory,
+    outfit.accessories ?? outfit.accessory,
     outfit.colors?.accessory ?? '#c45c5c',
-    outfit.finishes?.accessory ?? getItem(outfit.accessory)?.defaultFinish ?? 'silk',
+    outfit.finishes?.accessory ?? getItem(accId)?.defaultFinish ?? 'silk',
   );
 
   /** @type {any} */
@@ -102,6 +104,7 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     }),
     recoil: createSpring1D({ stiffness: 140, damping: 16 }),
     headTilt: createSpring1D({ stiffness: 90, damping: 12 }),
+    hop: createSpring1D({ stiffness: 220, damping: 14, pos: 0 }),
     blushBoost: 0,
     spinVel: 0,
     dizzyUntil: 0,
@@ -117,6 +120,9 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     idlePhase: Math.random() * Math.PI * 2,
     microTiltUntil: 0,
     microTiltDir: 0,
+    frozen: false,
+    fireflyTrack: null,
+    fireflyNearUntil: 0,
   };
 
   character.expression.defaultExpression = 'neutral';
@@ -149,13 +155,33 @@ function captureBindPose(vrm) {
 export function setCharacterOutfit(character, outfit) {
   character.outfit = outfit;
   applyLookdev(character.vrm, character.id, outfit, { blush: outfit.blush });
-  applyAccessory(
+  const accId = primaryAccessoryId(outfit.accessories) || outfit.accessory;
+  applyAccessories(
     character.vrm,
-    outfit.accessory,
+    outfit.accessories ?? outfit.accessory,
     outfit.colors?.accessory ?? '#c45c5c',
-    outfit.finishes?.accessory ?? getItem(outfit.accessory)?.defaultFinish ?? 'silk',
+    outfit.finishes?.accessory ?? getItem(accId)?.defaultFinish ?? 'silk',
   );
   character.interactables = collectInteractables(character.vrm);
+}
+
+/**
+ * Freeze / unfreeze mid-animation for Photo Mode.
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {boolean} frozen
+ */
+export function setCharacterFrozen(character, frozen) {
+  character.frozen = Boolean(frozen);
+}
+
+/**
+ * Lively springy hop on the pedestal with secondary hair/skirt bounce.
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ */
+export function hopCharacter(character) {
+  character.hop = impulse1D(character.hop, 4.2);
+  character.wind = triggerWindGust(character.wind, 0.55);
+  character.blushBoost = Math.min(1, character.blushBoost + 0.15);
 }
 
 /**
@@ -185,6 +211,11 @@ export function setCharacterHoldPose(character, hold) {
  */
 export function updateCharacter(character, dt, ctx = {}) {
   const now = ctx.now ?? character.time;
+  if (character.frozen) {
+    // Still render VRM at last pose; skip simulation clock
+    character.vrm.update(0);
+    return;
+  }
   character.time = now + dt;
   const idle = character.personality.idle;
   const vrm = character.vrm;
@@ -213,7 +244,20 @@ export function updateCharacter(character, dt, ctx = {}) {
 
   applyVrmExpressions(character, blink);
 
-  if (ctx.pointerNDC && character.lookTarget) {
+  // Firefly tease: eyes / head / torso lean toward floating orb
+  const fireflyPos = ctx.fireflyWorldPos;
+  if (fireflyPos && character.lookTarget) {
+    character.lookTarget.position.lerp(fireflyPos, 0.35);
+    character.fireflyTrack = fireflyPos;
+    if (ctx.fireflyNearFace) {
+      character.fireflyNearUntil = now + 0.85;
+      character.blushBoost = Math.min(1, character.blushBoost + dt * 1.2);
+      character.expression = triggerExpression(character.expression, 'flustered', now, 0.9);
+      character.wind = triggerWindGust(character.wind, 0.25);
+    } else if (now < character.fireflyNearUntil) {
+      character.expression = triggerExpression(character.expression, 'amused', now, 0.6);
+    }
+  } else if (ctx.pointerNDC && character.lookTarget) {
     const head = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.Head);
     const headPos = new THREE.Vector3();
     head?.getWorldPosition(headPos);
@@ -236,11 +280,23 @@ export function updateCharacter(character, dt, ctx = {}) {
   const weight = Math.sin(character.idlePhase * 0.55) * 0.035;
   const shoulderLife = Math.sin(character.idlePhase * 0.8) * 0.02;
 
+  character.hop = stepSpring1D(character.hop, dt);
+  const hopY = Math.max(0, character.hop.pos);
+
+  // Lean upper body toward firefly
+  if (character.fireflyTrack) {
+    const fx = character.fireflyTrack.x - character.group.position.x;
+    const fy = character.fireflyTrack.y - 1.35;
+    joints.head = addJoint(joints.head, { y: THREE.MathUtils.clamp(fx * 0.55, -0.45, 0.45), x: THREE.MathUtils.clamp(-fy * 0.25, -0.3, 0.3) });
+    joints.neck = addJoint(joints.neck, { y: THREE.MathUtils.clamp(fx * 0.3, -0.3, 0.3), x: THREE.MathUtils.clamp(-fy * 0.12, -0.2, 0.2) });
+    joints.chest = addJoint(joints.chest, { y: THREE.MathUtils.clamp(fx * 0.12, -0.15, 0.15), x: THREE.MathUtils.clamp(-fy * 0.06, -0.1, 0.1) });
+  }
+
   joints.chest = addJoint(joints.chest, { x: breath * 2, y: shoulderLife });
-  joints.spine = addJoint(joints.spine, { y: sway, x: breath });
-  joints.pelvis = addJoint(joints.pelvis, { y: sway * 0.35 + weight, z: weight * 0.4 });
-  joints.l_shoulder = addJoint(joints.l_shoulder, { z: shoulderLife * 0.5 });
-  joints.r_shoulder = addJoint(joints.r_shoulder, { z: -shoulderLife * 0.5 });
+  joints.spine = addJoint(joints.spine, { y: sway, x: breath + hopY * 0.4 });
+  joints.pelvis = addJoint(joints.pelvis, { y: sway * 0.35 + weight, z: weight * 0.4, x: -hopY * 0.35 });
+  joints.l_shoulder = addJoint(joints.l_shoulder, { z: shoulderLife * 0.5 + hopY * 0.15 });
+  joints.r_shoulder = addJoint(joints.r_shoulder, { z: -shoulderLife * 0.5 - hopY * 0.15 });
 
   // Occasional micro head tilts
   if (now > character.microTiltUntil && Math.random() < dt * 0.15) {
@@ -291,7 +347,7 @@ export function updateCharacter(character, dt, ctx = {}) {
 
   character.group.position.x = character.worldOffset.x;
   character.group.position.z = character.worldOffset.z;
-  character.group.position.y = bounce;
+  character.group.position.y = bounce + hopY;
 
   if (Math.abs(character.spinVel) > 0.01) {
     character.facing += character.spinVel * dt;

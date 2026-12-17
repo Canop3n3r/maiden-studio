@@ -101,7 +101,9 @@ function circlet(color, finish) {
     g.add(spike);
   }
   g.add(band, gem);
-  g.position.set(0, 0.125, 0.01);
+  // Sit clearly atop the crown so stacked looks read in full-body shots
+  g.position.set(0, 0.145, 0.01);
+  g.scale.setScalar(1.12);
   return g;
 }
 
@@ -310,18 +312,26 @@ export function getAccessoryDef(id) {
 }
 
 /**
+ * Clear every bone-mounted accessory root from the VRM.
  * @param {import('@pixiv/three-vrm').VRM} vrm
- * @param {string} accessoryId
- * @param {string} [hex]
- * @param {string} [finish]
  */
-export function applyAccessory(vrm, accessoryId, hex = '#c45c5c', finish = 'silk') {
+export function clearAccessories(vrm) {
   const toRemove = [];
   vrm.scene.traverse((obj) => {
     if (obj.userData?.isAccessoryRoot) toRemove.push(obj);
   });
   for (const obj of toRemove) obj.parent?.remove(obj);
+}
 
+/**
+ * Attach one accessory mesh to the matching humanoid bone.
+ * @param {import('@pixiv/three-vrm').VRM} vrm
+ * @param {string} accessoryId
+ * @param {string} [hex]
+ * @param {string} [finish]
+ * @param {string} [slot]
+ */
+function attachOne(vrm, accessoryId, hex = '#c45c5c', finish = 'silk', slot = '') {
   if (!accessoryId || accessoryId === 'acc-none') return null;
 
   const def = getAccessoryDef(accessoryId);
@@ -333,8 +343,9 @@ export function applyAccessory(vrm, accessoryId, hex = '#c45c5c', finish = 'silk
     node = vrm.humanoid.getNormalizedBoneNode(BONE.Chest);
   }
   if (!node && boneName === BONE.RightHand) {
-    node = vrm.humanoid.getNormalizedBoneNode(BONE.RightHand)
-      ?? vrm.humanoid.getNormalizedBoneNode(BONE.RightLowerArm);
+    node =
+      vrm.humanoid.getNormalizedBoneNode(BONE.RightHand) ??
+      vrm.humanoid.getNormalizedBoneNode(BONE.RightLowerArm);
   }
   if (!node) node = vrm.humanoid.getNormalizedBoneNode(BONE.Head);
   if (!node) return null;
@@ -342,6 +353,7 @@ export function applyAccessory(vrm, accessoryId, hex = '#c45c5c', finish = 'silk
   const mesh = def.build(new THREE.Color(hex), finish);
   mesh.userData.isAccessoryRoot = true;
   mesh.userData.accessoryId = accessoryId;
+  mesh.userData.accessorySlot = slot;
   mesh.traverse((c) => {
     if (c.isMesh) {
       c.castShadow = true;
@@ -350,4 +362,56 @@ export function applyAccessory(vrm, accessoryId, hex = '#c45c5c', finish = 'silk
   });
   node.add(mesh);
   return mesh;
+}
+
+/**
+ * Multi-slot stacking — wear head + face + back + hand accessories at once.
+ * @param {import('@pixiv/three-vrm').VRM} vrm
+ * @param {Record<string, string>|string[]|string|null|undefined} slotsOrId
+ * @param {string} [hex]
+ * @param {string} [finish]
+ */
+export function applyAccessories(vrm, slotsOrId, hex = '#c45c5c', finish = 'silk') {
+  clearAccessories(vrm);
+  if (!slotsOrId) return [];
+
+  /** @type {Record<string, string>} */
+  let slots;
+  if (typeof slotsOrId === 'string') {
+    slots = { head: slotsOrId };
+  } else if (Array.isArray(slotsOrId)) {
+    slots = {};
+    for (const id of slotsOrId) {
+      const def = getAccessoryDef(id);
+      const slot =
+        def?.id === 'acc-choker' || def?.id === 'acc-glasses'
+          ? 'face'
+          : def?.id === 'acc-wings' || def?.id === 'acc-capelet'
+            ? 'back'
+            : def?.id === 'acc-wand'
+              ? 'hand'
+              : 'head';
+      slots[slot] = id;
+    }
+  } else {
+    slots = slotsOrId;
+  }
+
+  const meshes = [];
+  for (const [slot, id] of Object.entries(slots)) {
+    const mesh = attachOne(vrm, id, hex, finish, slot);
+    if (mesh) meshes.push(mesh);
+  }
+  return meshes;
+}
+
+/**
+ * @deprecated Prefer applyAccessories for multi-slot stacking.
+ * @param {import('@pixiv/three-vrm').VRM} vrm
+ * @param {string} accessoryId
+ * @param {string} [hex]
+ * @param {string} [finish]
+ */
+export function applyAccessory(vrm, accessoryId, hex = '#c45c5c', finish = 'silk') {
+  return applyAccessories(vrm, accessoryId, hex, finish)[0] ?? null;
 }

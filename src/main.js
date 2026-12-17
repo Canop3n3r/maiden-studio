@@ -3,6 +3,7 @@ import './styles.css';
 import { createStudio } from './studio/scene.js';
 import { createStudioAudio } from './studio/audio.js';
 import { createFxLayer, createGrabGizmos } from './studio/fx.js';
+import { createFireflyToy } from './studio/firefly.js';
 import {
   createCharacterFromVRM,
   updateCharacter,
@@ -12,6 +13,8 @@ import {
   setCharacterBlush,
   setCharacterHoldPose,
   setCharacterWind,
+  setCharacterFrozen,
+  hopCharacter,
   gustCharacter,
   resetCharacterPose,
   mirrorCharacterPose,
@@ -26,6 +29,10 @@ import {
   surpriseOutfit,
   validateOutfit,
   applyWardrobePreset,
+  setAccessorySlot,
+  clearAllAccessories,
+  randomizeLook,
+  emptyAccessorySlots,
 } from './core/wardrobe-catalog.js';
 import { setMoodValue } from './core/mood.js';
 import { VRMHumanBoneName } from '@pixiv/three-vrm';
@@ -40,6 +47,7 @@ const studio = createStudio(canvas);
 const audio = createStudioAudio();
 const fx = createFxLayer(studio.scene);
 const gizmos = createGrabGizmos(studio.scene);
+const firefly = createFireflyToy(studio.scene);
 const persistence = createPersistence(window.localStorage);
 const savedLooks = createSavedLooksStore(window.localStorage);
 const saveData = persistence.load();
@@ -50,6 +58,8 @@ let activeId = saveData.activeCharacter || 'clara';
 let activePose = 'relaxed';
 let holdPose = false;
 let windStrength = 0.15;
+let fireflyOn = false;
+let frozen = false;
 /** @type {ReturnType<typeof createHUD> | null} */
 let hud = null;
 /** @type {ReturnType<typeof createControls> | null} */
@@ -95,6 +105,10 @@ function runQuickAction(kind) {
   } else if (kind === 'gust') {
     gustCharacter(c, 1.35);
     audio.play('gust');
+  } else if (kind === 'hop') {
+    hopCharacter(c);
+    audio.play('tickle');
+    burstNearHead(c, '#ffe8c0');
   }
   hud?.setMood(c.mood.value);
   hud?.refresh();
@@ -119,6 +133,7 @@ function selectCharacter(id) {
   activePose = characters[activeId].poseBlend.activeId;
   setCharacterHoldPose(characters[activeId], holdPose);
   setCharacterWind(characters[activeId], windStrength);
+  setCharacterFrozen(characters[activeId], frozen);
   syncSaveCharacter();
   hud?.refresh();
 }
@@ -137,7 +152,7 @@ async function boot() {
     const entry = saveData.characters[id];
     characters[id] = createCharacterFromVRM(id, vrms[id], {
       mood: entry?.mood ?? 50,
-      outfit: entry?.outfit,
+      outfit: entry?.outfit ? validateOutfit(entry.outfit).outfit : undefined,
     });
     characters[id].group.visible = false;
     setCharacterWind(characters[id], windStrength);
@@ -165,7 +180,7 @@ async function boot() {
       else audio.play('tickle');
     },
     onModeChange: (mode) => {
-      gizmos.sync(characters[activeId]?.vrm, mode === 'move');
+      gizmos.sync(characters[activeId]?.vrm, mode === 'move', null, studio.camera);
     },
   });
   applyCameraPreset(cameraPreset);
@@ -181,6 +196,10 @@ async function boot() {
     getCameraPreset: () => cameraPreset,
     getHoldPose: () => holdPose,
     getWind: () => windStrength,
+    getKeyLightAngle: () => studio.keyLightAngle,
+    getRimGlow: () => studio.rimGlow,
+    getFirefly: () => fireflyOn,
+    getFrozen: () => frozen,
     getSavedLooks: () => savedLooks.load(),
     setMode: (mode) => controls?.setMode(mode),
     selectCharacter,
@@ -196,6 +215,23 @@ async function boot() {
     setWardrobeItem: (category, itemId) => {
       const c = characters[activeId];
       setCharacterOutfit(c, validateOutfit({ ...c.outfit, [category]: itemId }).outfit);
+      syncSaveCharacter();
+      hud?.refresh();
+    },
+    setAccessorySlot: (slot, itemId) => {
+      const c = characters[activeId];
+      const accessories = setAccessorySlot(c.outfit.accessories ?? emptyAccessorySlots(), slot, itemId);
+      setCharacterOutfit(c, validateOutfit({ ...c.outfit, accessories }).outfit);
+      syncSaveCharacter();
+      hud?.refresh();
+    },
+    clearAccessories: () => {
+      setCharacterOutfit(characters[activeId], clearAllAccessories(characters[activeId].outfit));
+      syncSaveCharacter();
+      hud?.refresh();
+    },
+    randomizeLook: () => {
+      setCharacterOutfit(characters[activeId], randomizeLook(characters[activeId].outfit));
       syncSaveCharacter();
       hud?.refresh();
     },
@@ -235,6 +271,16 @@ async function boot() {
     setWind: (v) => {
       windStrength = v;
       setCharacterWind(characters[activeId], v);
+    },
+    setKeyLightAngle: (deg) => studio.setKeyLightAngle(deg),
+    setRimGlow: (v) => studio.setRimGlow(v),
+    setFirefly: (on) => {
+      fireflyOn = Boolean(on);
+      firefly.setEnabled(fireflyOn);
+    },
+    setFrozen: (on) => {
+      frozen = Boolean(on);
+      setCharacterFrozen(characters[activeId], frozen);
     },
     windGust: () => {
       gustCharacter(characters[activeId], 1.2);
@@ -321,13 +367,21 @@ async function boot() {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const character = characters[activeId];
+
+    if (fireflyOn) {
+      firefly.followPointer(controls?.pointerNDC, studio.camera, character.group);
+    }
+    const fly = firefly.update(dt, character.group, character.vrm);
+
     updateCharacter(character, dt, {
       pointerNDC: controls?.pointerNDC,
       now: now / 1000,
       camera: studio.camera,
+      fireflyWorldPos: fireflyOn ? fly.worldPos : null,
+      fireflyNearFace: fireflyOn && fly.nearFace,
     });
     controls?.updateCamera(character.group, dt);
-    gizmos.sync(character.vrm, controls?.getMode() === 'move');
+    gizmos.sync(character.vrm, controls?.getMode() === 'move', null, studio.camera);
     studio.update?.(dt);
     studio.updateContactShadow(character.group);
     fx.update(dt);
@@ -357,11 +411,24 @@ async function boot() {
     },
     setAccessory: (id) => {
       const c = characters[activeId];
-      setCharacterOutfit(c, validateOutfit({ ...c.outfit, accessory: id }).outfit);
+      setCharacterOutfit(
+        c,
+        validateOutfit({
+          ...c.outfit,
+          accessory: id,
+          accessories: undefined,
+        }).outfit,
+      );
+      hud?.refresh();
+    },
+    setAccessories: (slots) => {
+      const c = characters[activeId];
+      setCharacterOutfit(c, validateOutfit({ ...c.outfit, accessories: slots }).outfit);
       hud?.refresh();
     },
     setMode: (m) => controls?.setMode(m),
     windGust: () => runQuickAction('gust'),
+    hop: () => runQuickAction('hop'),
     setWind: (v) => {
       windStrength = v;
       setCharacterWind(characters[activeId], v);
@@ -374,6 +441,22 @@ async function boot() {
       cameraPreset = p;
       applyCameraPreset(p);
     },
+    setKeyLightAngle: (d) => studio.setKeyLightAngle(d),
+    setRimGlow: (v) => studio.setRimGlow(v),
+    setFirefly: (on) => {
+      fireflyOn = Boolean(on);
+      firefly.setEnabled(fireflyOn);
+      hud?.refresh();
+    },
+    setFrozen: (on) => {
+      frozen = Boolean(on);
+      setCharacterFrozen(characters[activeId], frozen);
+      hud?.setFrozen?.(frozen);
+    },
+    getFirefly: () => fireflyOn,
+    getFrozen: () => frozen,
+    getKeyLightAngle: () => studio.keyLightAngle,
+    getRimGlow: () => studio.rimGlow,
     getMood: () => characters[activeId].mood.value,
     getExpression: () => characters[activeId].expression.current,
     getOutfit: () => characters[activeId].outfit,

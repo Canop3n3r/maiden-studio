@@ -108,48 +108,70 @@ function buildSunsetLoft() {
 function buildStarlightTerrace() {
   const g = new THREE.Group();
   g.name = 'starlight';
+  // Crescent moon high in the sky (never in front of cast)
   const moon = new THREE.Mesh(
-    new THREE.SphereGeometry(0.55, 24, 20),
+    new THREE.SphereGeometry(0.62, 24, 20),
     new THREE.MeshStandardMaterial({
       color: '#e8f0ff',
       emissive: '#a0c0ff',
-      emissiveIntensity: 0.55,
+      emissiveIntensity: 0.6,
       roughness: 0.4,
     }),
   );
-  moon.position.set(-1.6, 2.6, -3.2);
+  moon.position.set(-1.85, 3.35, -4.2);
   const crescent = new THREE.Mesh(
-    new THREE.SphereGeometry(0.48, 20, 16),
+    new THREE.SphereGeometry(0.52, 20, 16),
     new THREE.MeshBasicMaterial({ color: '#0a1020' }),
   );
-  crescent.position.set(-1.35, 2.65, -3.05);
-  // Star points
+  crescent.position.set(-1.55, 3.4, -4.0);
+
   const starGeo = new THREE.BufferGeometry();
-  const starN = 60;
+  const starN = 80;
   const starPos = new Float32Array(starN * 3);
   for (let i = 0; i < starN; i++) {
-    starPos[i * 3] = (Math.random() - 0.5) * 8;
-    starPos[i * 3 + 1] = 1.5 + Math.random() * 3.5;
-    starPos[i * 3 + 2] = -2.5 - Math.random() * 3;
+    starPos[i * 3] = (Math.random() - 0.5) * 10;
+    starPos[i * 3 + 1] = 1.8 + Math.random() * 4;
+    starPos[i * 3 + 2] = -3.2 - Math.random() * 4;
   }
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   const stars = new THREE.Points(
     starGeo,
     new THREE.PointsMaterial({ color: '#d0e4ff', size: 0.04, transparent: true, opacity: 0.85, depthWrite: false }),
   );
-  const rail = new THREE.Mesh(
-    new THREE.TorusGeometry(2.8, 0.03, 8, 48, Math.PI * 1.2),
-    new THREE.MeshStandardMaterial({
-      color: '#8098c8',
-      metalness: 0.6,
-      roughness: 0.3,
-      emissive: '#6080c0',
-      emissiveIntensity: 0.2,
-    }),
-  );
-  rail.position.set(0, 0.55, -2.4);
-  rail.rotation.x = Math.PI / 2.2;
-  g.add(moon, crescent, stars, rail);
+
+  // Balustrade strictly BEHIND the pedestal — every vertex at world z < -1.15
+  const railGroup = new THREE.Group();
+  railGroup.position.set(0, 0.48, 0);
+  const railMat = new THREE.MeshStandardMaterial({
+    color: '#8098c8',
+    metalness: 0.55,
+    roughness: 0.32,
+    emissive: '#6080c0',
+    emissiveIntensity: 0.28,
+  });
+  const railRadius = 1.85;
+  const railZ = -1.35; // center of arc depth (behind pedestal edge ~0.8)
+  const pts = [];
+  for (let i = 0; i <= 32; i++) {
+    // Sweep π…2π so the arc opens toward +Z (camera) while geometry stays at -Z
+    const ang = Math.PI + (i / 32) * Math.PI;
+    const x = Math.cos(ang) * railRadius;
+    const z = railZ + Math.sin(ang) * railRadius; // sin(π…2π) ≤ 0 → z ≤ railZ
+    pts.push(new THREE.Vector3(x, 0, z));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.018, 8, false), railMat);
+  railGroup.add(rail);
+  // Vertical balusters along the rear arc only
+  for (let i = 0; i <= 10; i++) {
+    const ang = Math.PI + (i / 10) * Math.PI;
+    const bx = Math.cos(ang) * railRadius;
+    const bz = railZ + Math.sin(ang) * railRadius;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.42, 8), railMat);
+    post.position.set(bx, -0.12, bz);
+    railGroup.add(post);
+  }
+  g.add(moon, crescent, stars, railGroup);
   return g;
 }
 
@@ -166,16 +188,19 @@ function buildPastelDressingRoom() {
   const arch = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.06, 10, 40, Math.PI), vanityMat);
   arch.position.set(0, 1.35, -1.8);
   arch.rotation.z = Math.PI;
+  // Soft curved vanity mirror (no hard plane edge)
   const frame = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.8, 2.2),
+    new THREE.SphereGeometry(1.05, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.55),
     new THREE.MeshStandardMaterial({
       color: '#fff4f8',
       roughness: 0.7,
       emissive: '#ffe8f0',
-      emissiveIntensity: 0.2,
+      emissiveIntensity: 0.22,
+      side: THREE.BackSide,
     }),
   );
-  frame.position.set(0, 1.2, -1.85);
+  frame.position.set(0, 1.15, -2.05);
+  frame.scale.set(1.15, 1.05, 0.55);
   const bulbMat = new THREE.MeshStandardMaterial({
     color: '#fff8e8',
     emissive: '#ffe0a0',
@@ -202,28 +227,24 @@ function buildPastelDressingRoom() {
 function buildPortraitCyclorama() {
   const g = new THREE.Group();
   g.name = 'portrait';
-  const sweep = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.5, 3.5, 3.2, 48, 1, true, 0, Math.PI),
+  // Seamless curved cove — no hard vertical plane edges
+  const cove = new THREE.Mesh(
+    new THREE.SphereGeometry(4.2, 64, 32, 0, Math.PI * 2, 0, Math.PI * 0.55),
     new THREE.MeshStandardMaterial({
-      color: '#3a3840',
-      roughness: 0.92,
+      color: '#34323a',
+      roughness: 0.94,
       metalness: 0,
       side: THREE.BackSide,
     }),
   );
-  sweep.position.set(0, 1.4, -0.8);
-  sweep.rotation.y = Math.PI;
-  const lip = new THREE.Mesh(
-    new THREE.BoxGeometry(6, 0.04, 1.2),
-    new THREE.MeshStandardMaterial({ color: '#2a2830', roughness: 0.85 }),
-  );
-  lip.position.set(0, 0.02, -0.4);
-  g.add(sweep, lip);
+  cove.position.set(0, -0.15, -0.6);
+  cove.scale.set(1, 0.92, 1.05);
+  g.add(cove);
   return g;
 }
 
 /**
- * Soft gradient backdrop via canvas texture on a large sphere.
+ * Soft vertical gradient (legacy helper).
  */
 function makeGradientTexture(top, bottom) {
   const c = document.createElement('canvas');
@@ -237,6 +258,35 @@ function makeGradientTexture(top, bottom) {
   ctx.fillRect(0, 0, 4, 256);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Seamless radial cyclorama gradient — no hard vertical edges at any orbit angle.
+ */
+function makeRadialGradientTexture(center, edge) {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(size * 0.5, size * 0.42, size * 0.05, size * 0.5, size * 0.5, size * 0.72);
+  g.addColorStop(0, center);
+  g.addColorStop(0.55, center);
+  g.addColorStop(1, edge);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  // Soft vertical vignette blend
+  const vg = ctx.createLinearGradient(0, 0, 0, size);
+  vg.addColorStop(0, 'rgba(0,0,0,0.15)');
+  vg.addColorStop(0.45, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,0,0.35)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;
 }
 
@@ -347,18 +397,64 @@ export function createStudio(canvas) {
   contactShadow.position.y = 0.084;
   scene.add(contactShadow);
 
-  const backdropMat = new THREE.MeshBasicMaterial({ map: makeGradientTexture('#2a2830', '#18161c') });
-  const backdrop = new THREE.Mesh(
-    new THREE.SphereGeometry(10, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.62),
-    backdropMat,
-  );
-  backdrop.position.y = -0.5;
-  backdrop.scale.set(1, 0.9, 1);
+  // Seamless wide cyclorama — world-space gradient shader (no UV seam)
+  const backdropUniforms = {
+    topColor: { value: new THREE.Color('#2a2830') },
+    bottomColor: { value: new THREE.Color('#18161c') },
+  };
+  const backdropMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: backdropUniforms,
+    vertexShader: `
+      varying vec3 vWorld;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vWorld = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 bottomColor;
+      varying vec3 vWorld;
+      void main() {
+        float h = clamp((vWorld.y + 1.5) / 7.5, 0.0, 1.0);
+        float r = length(vWorld.xz) / 14.0;
+        vec3 col = mix(bottomColor, topColor, smoothstep(0.0, 1.0, h));
+        col = mix(col, bottomColor, smoothstep(0.25, 1.05, r) * 0.4);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const backdrop = new THREE.Mesh(new THREE.SphereGeometry(14, 64, 32), backdropMat);
+  backdrop.position.y = 1.0;
   scene.add(backdrop);
 
+  // Soft-edged floor disc — fades into cyclorama (no hard circular cut)
+  const floorCanvas = document.createElement('canvas');
+  floorCanvas.width = 256;
+  floorCanvas.height = 256;
+  {
+    const ctx = floorCanvas.getContext('2d');
+    const grd = ctx.createRadialGradient(128, 128, 40, 128, 128, 128);
+    grd.addColorStop(0, 'rgba(255,255,255,1)');
+    grd.addColorStop(0.55, 'rgba(255,255,255,0.85)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  const floorAlpha = new THREE.CanvasTexture(floorCanvas);
   const floor = new THREE.Mesh(
-    new THREE.CircleGeometry(7.5, 64),
-    new THREE.MeshStandardMaterial({ color: '#222028', roughness: 0.82, metalness: 0.08 }),
+    new THREE.CircleGeometry(8.5, 64),
+    new THREE.MeshStandardMaterial({
+      color: '#222028',
+      roughness: 0.82,
+      metalness: 0.08,
+      transparent: true,
+      alphaMap: floorAlpha,
+      depthWrite: false,
+    }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -422,6 +518,23 @@ export function createStudio(canvas) {
 
   let backdropId = 'portrait';
   let time = 0;
+  let keyLightAngle = 42; // degrees around Y
+  let rimGlow = 0.65;
+  const keyRadius = Math.hypot(2.4, 2.8);
+  const keyHeight = 3.6;
+  const baseRimIntensity = 1.35;
+
+  function applyKeyLightAngle(deg) {
+    keyLightAngle = ((deg % 360) + 360) % 360;
+    const rad = (keyLightAngle * Math.PI) / 180;
+    key.position.set(Math.sin(rad) * keyRadius, keyHeight, Math.cos(rad) * keyRadius);
+  }
+
+  function applyRimGlow(amount) {
+    rimGlow = Math.min(1, Math.max(0, amount));
+    rim.intensity = baseRimIntensity * (0.35 + rimGlow * 1.4);
+    floorGlow.material.opacity = (backdropId === 'portrait' ? 0.06 : backdropId === 'starlight' ? 0.14 : 0.12) * (0.5 + rimGlow);
+  }
 
   function setBackdrop(id) {
     const def = BACKDROPS.find((b) => b.id === id) ?? BACKDROPS[3];
@@ -434,9 +547,8 @@ export function createStudio(canvas) {
     rim.color.set(def.rim);
     hemi.color.set(def.hemiSky);
     hemi.groundColor.set(def.hemiGround);
-    if (backdropMat.map) backdropMat.map.dispose();
-    backdropMat.map = makeGradientTexture(def.bgTop, def.bgBottom);
-    backdropMat.needsUpdate = true;
+    backdropUniforms.topColor.value.set(def.bgTop);
+    backdropUniforms.bottomColor.value.set(def.bgBottom);
     floor.material.color.set(def.floor);
     diskMat.color.set(def.pedestal);
     ringMat.color.set(def.ring);
@@ -454,6 +566,8 @@ export function createStudio(canvas) {
   }
 
   setBackdrop('portrait');
+  applyKeyLightAngle(keyLightAngle);
+  applyRimGlow(rimGlow);
 
   function resize() {
     const w = canvas.clientWidth || window.innerWidth;
@@ -478,7 +592,15 @@ export function createStudio(canvas) {
     get backdropId() {
       return backdropId;
     },
+    get keyLightAngle() {
+      return keyLightAngle;
+    },
+    get rimGlow() {
+      return rimGlow;
+    },
     setBackdrop,
+    setKeyLightAngle: applyKeyLightAngle,
+    setRimGlow: applyRimGlow,
     resize,
     update(dt) {
       time += dt;

@@ -22,6 +22,103 @@ export const RECOLOR_CHANNELS = Object.freeze([
 
 export const FINISHES = Object.freeze(['matte', 'silk', 'leather', 'metallic']);
 
+/** Multi-slot accessory layering (Look tab). */
+export const ACCESSORY_SLOTS = Object.freeze([
+  {
+    id: 'head',
+    label: 'Head',
+    items: Object.freeze(['acc-none', 'acc-bow', 'acc-circlet', 'acc-cat-ears', 'acc-halo']),
+  },
+  {
+    id: 'face',
+    label: 'Face & Neck',
+    items: Object.freeze(['acc-none', 'acc-glasses', 'acc-choker']),
+  },
+  {
+    id: 'back',
+    label: 'Back',
+    items: Object.freeze(['acc-none', 'acc-capelet', 'acc-wings']),
+  },
+  {
+    id: 'hand',
+    label: 'Hand',
+    items: Object.freeze(['acc-none', 'acc-wand']),
+  },
+]);
+
+const SLOT_IDS = ACCESSORY_SLOTS.map((s) => s.id);
+
+/**
+ * @returns {Record<string, string>}
+ */
+export function emptyAccessorySlots() {
+  return { head: 'acc-none', face: 'acc-none', back: 'acc-none', hand: 'acc-none' };
+}
+
+/**
+ * Map a legacy single accessory id into multi-slot form.
+ * @param {string} accessoryId
+ * @returns {Record<string, string>}
+ */
+export function slotsFromAccessoryId(accessoryId) {
+  const slots = emptyAccessorySlots();
+  if (!accessoryId || accessoryId === 'acc-none') return slots;
+  for (const slot of ACCESSORY_SLOTS) {
+    if (slot.items.includes(accessoryId)) {
+      slots[slot.id] = accessoryId;
+      return slots;
+    }
+  }
+  // Orphans (scarf/earrings) park in the closest slot for visibility
+  if (accessoryId === 'acc-earrings') slots.head = accessoryId;
+  else if (accessoryId === 'acc-scarf') slots.face = accessoryId;
+  else slots.head = accessoryId;
+  return slots;
+}
+
+/**
+ * Primary accessory id for color/finish (first non-none slot).
+ * @param {Record<string, string> | null | undefined} accessories
+ */
+export function primaryAccessoryId(accessories) {
+  if (!accessories) return 'acc-none';
+  for (const id of SLOT_IDS) {
+    const v = accessories[id];
+    if (v && v !== 'acc-none') return v;
+  }
+  return 'acc-none';
+}
+
+/**
+ * Toggle or set one accessory slot. Passing the same id clears the slot.
+ * @param {Record<string, string>} accessories
+ * @param {string} slot
+ * @param {string} itemId
+ */
+export function setAccessorySlot(accessories, slot, itemId) {
+  const next = { ...emptyAccessorySlots(), ...accessories };
+  if (!SLOT_IDS.includes(slot)) return next;
+  const allowed = ACCESSORY_SLOTS.find((s) => s.id === slot)?.items ?? [];
+  if (itemId !== 'acc-none' && !allowed.includes(itemId) && !getItem(itemId)) {
+    return next;
+  }
+  next[slot] = next[slot] === itemId ? 'acc-none' : itemId;
+  return next;
+}
+
+/**
+ * Randomize each accessory slot (including chance of empty).
+ * @param {() => number} [rng]
+ */
+export function randomizeAccessorySlots(rng = Math.random) {
+  const slots = emptyAccessorySlots();
+  for (const slot of ACCESSORY_SLOTS) {
+    const pool = slot.items;
+    slots[slot.id] = pool[Math.floor(rng() * pool.length) % pool.length];
+  }
+  return slots;
+}
+
 export const COLOR_PALETTES = Object.freeze({
   soft: ['#f2d6c9', '#e8b4a0', '#d4a574', '#c4785a', '#9a6b58'],
   jewel: ['#2c4a6e', '#3d5c4a', '#6b3a5a', '#8a6a2a', '#4a3a6e'],
@@ -412,6 +509,7 @@ export function presetsForCharacter(characterId) {
  *   outerwear: string,
  *   footwear: string,
  *   accessory: string,
+ *   accessories: Record<string, string>,
  *   colors: Record<string, string>,
  *   finishes: Record<string, string>,
  *   blush?: number,
@@ -429,6 +527,7 @@ export function defaultOutfit() {
     outerwear: 'outer-none',
     footwear: 'feet-sneakers',
     accessory: 'acc-none',
+    accessories: emptyAccessorySlots(),
     colors: {},
     finishes: {},
     blush: 0.2,
@@ -476,10 +575,37 @@ export function validateOutfit(outfit) {
     outerwear: outfit?.outerwear ?? base.outerwear,
     footwear: outfit?.footwear ?? base.footwear,
     accessory: outfit?.accessory ?? base.accessory,
+    accessories: { ...emptyAccessorySlots(), ...(outfit?.accessories ?? {}) },
     colors: { ...(outfit?.colors ?? {}) },
     finishes: { ...(outfit?.finishes ?? {}) },
     blush: typeof outfit?.blush === 'number' ? Math.min(1, Math.max(0, outfit.blush)) : base.blush,
   };
+
+  // Migrate legacy single accessory → multi-slot when slots are all empty
+  const slotsEmpty = SLOT_IDS.every((s) => !next.accessories[s] || next.accessories[s] === 'acc-none');
+  if (slotsEmpty && next.accessory && next.accessory !== 'acc-none') {
+    next.accessories = slotsFromAccessoryId(next.accessory);
+  }
+
+  for (const slot of ACCESSORY_SLOTS) {
+    let id = next.accessories[slot.id] ?? 'acc-none';
+    if (!id) id = 'acc-none';
+    const item = getItem(id);
+    if (!item || item.category !== 'accessory') {
+      errors.push(`Unknown accessory for slot ${slot.id}: ${id}`);
+      next.accessories[slot.id] = 'acc-none';
+    } else if (id !== 'acc-none' && !slot.items.includes(id) && id !== 'acc-earrings' && id !== 'acc-scarf') {
+      // Allow listed slot items; orphans already mapped above
+      if (!slot.items.includes(id)) {
+        // Keep if it's a known accessory (legacy) but prefer clearing unknown
+        next.accessories[slot.id] = id;
+      }
+    } else {
+      next.accessories[slot.id] = id;
+    }
+  }
+
+  next.accessory = primaryAccessoryId(next.accessories);
 
   for (const cat of CATEGORIES) {
     const id = next[cat];
@@ -524,7 +650,7 @@ export function surpriseOutfit(rng = Math.random) {
   const bottom = byCat('bottom');
   const outerwear = byCat('outerwear');
   const footwear = byCat('footwear');
-  const accessory = byCat('accessory');
+  const accessories = randomizeAccessorySlots(rng);
 
   const palette = fantasy
     ? COLOR_PALETTES.jewel
@@ -538,7 +664,8 @@ export function surpriseOutfit(rng = Math.random) {
     bottom: bottom.id,
     outerwear: outerwear.id,
     footwear: footwear.id,
-    accessory: accessory.id,
+    accessory: primaryAccessoryId(accessories),
+    accessories,
     blush: 0.15 + rng() * 0.45,
     colors: {
       hair: hairColor,
@@ -559,6 +686,43 @@ export function surpriseOutfit(rng = Math.random) {
   };
 
   return validateOutfit(outfit).outfit;
+}
+
+/**
+ * Randomize Look — keep clothing, reshuffle accessory slots + blush tint.
+ * @param {Outfit} outfit
+ * @param {() => number} [rng]
+ */
+export function randomizeLook(outfit, rng = Math.random) {
+  const accessories = randomizeAccessorySlots(rng);
+  return validateOutfit({
+    ...outfit,
+    accessories,
+    accessory: primaryAccessoryId(accessories),
+    blush: 0.12 + rng() * 0.5,
+    colors: {
+      ...outfit.colors,
+      accessory: pickColor(rng),
+    },
+  }).outfit;
+}
+
+/**
+ * Clear every accessory slot.
+ * @param {Outfit} outfit
+ */
+export function clearAllAccessories(outfit) {
+  const accessories = emptyAccessorySlots();
+  return validateOutfit({
+    ...outfit,
+    accessories,
+    accessory: 'acc-none',
+  }).outfit;
+}
+
+function pickColor(rng) {
+  const palette = [...COLOR_PALETTES.jewel, ...COLOR_PALETTES.vivid];
+  return palette[Math.floor(rng() * palette.length) % palette.length];
 }
 
 /**

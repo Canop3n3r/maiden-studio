@@ -99,7 +99,7 @@ const GIZMO_DEFS = [
 ];
 
 /**
- * Visible grab handles for Move mode.
+ * Sleek thin glowing ring grab handles for Move mode (never obscure outfit).
  * @param {THREE.Scene} scene
  */
 export function createGrabGizmos(scene) {
@@ -108,41 +108,70 @@ export function createGrabGizmos(scene) {
   group.visible = false;
   scene.add(group);
 
-  /** @type {Record<string, THREE.Mesh>} */
+  /** @type {Record<string, THREE.Group>} */
   const handles = {};
+  /** @type {Record<string, THREE.MeshBasicMaterial>} */
+  const ringMats = {};
+  /** @type {Record<string, THREE.MeshBasicMaterial>} */
+  const haloMats = {};
+
   for (const def of GIZMO_DEFS) {
-    const mat = new THREE.MeshBasicMaterial({
+    const wrap = new THREE.Group();
+    wrap.userData.gizmoId = def.id;
+    wrap.userData.gizmoBone = def.bone;
+    wrap.userData.interact = true;
+    wrap.userData.zone = def.zone;
+    wrap.userData.limbSide = def.side;
+
+    const ringMat = new THREE.MeshBasicMaterial({
       color: def.color,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.88,
       depthWrite: false,
+      side: THREE.DoubleSide,
     });
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), mat);
-    mesh.userData.gizmoId = def.id;
-    mesh.userData.gizmoBone = def.bone;
-    mesh.userData.interact = true;
-    mesh.userData.zone = def.zone;
-    mesh.userData.limbSide = def.side;
-    const glow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.085, 12, 10),
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: def.color,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    // Thin crisp torus ring + soft outer halo
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0032, 8, 36), ringMat);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.006, 6, 28), haloMat);
+    // Tiny invisible hit sphere so raycasts still catch easily
+    const hit = new THREE.Mesh(
+      new THREE.SphereGeometry(0.048, 10, 8),
       new THREE.MeshBasicMaterial({
-        color: def.color,
         transparent: true,
-        opacity: 0.32,
+        opacity: 0,
         depthWrite: false,
       }),
     );
-    mesh.add(glow);
-    group.add(mesh);
-    handles[def.id] = mesh;
+    hit.userData.gizmoId = def.id;
+    hit.userData.gizmoBone = def.bone;
+    hit.userData.interact = true;
+    hit.userData.zone = def.zone;
+    hit.userData.limbSide = def.side;
+    wrap.add(halo, ring, hit);
+    group.add(wrap);
+    handles[def.id] = wrap;
+    ringMats[def.id] = ringMat;
+    haloMats[def.id] = haloMat;
   }
+
+  let hoverId = null;
 
   /**
    * @param {import('@pixiv/three-vrm').VRM | null} vrm
    * @param {boolean} visible
+   * @param {string | null} [hover]
+   * @param {THREE.Camera | null} [camera]
    */
-  function sync(vrm, visible) {
+  function sync(vrm, visible, hover = null, camera = null) {
     group.visible = visible;
+    hoverId = hover;
     if (!visible || !vrm) return;
     const wp = new THREE.Vector3();
     for (const def of GIZMO_DEFS) {
@@ -154,6 +183,12 @@ export function createGrabGizmos(scene) {
       if (!node && def.bone === VRMHumanBoneName.RightHand) {
         node = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.RightLowerArm);
       }
+      if (!node && def.bone === VRMHumanBoneName.LeftShoulder) {
+        node = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.LeftUpperArm);
+      }
+      if (!node && def.bone === VRMHumanBoneName.RightShoulder) {
+        node = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.RightUpperArm);
+      }
       if (!node) {
         handle.visible = false;
         continue;
@@ -161,8 +196,18 @@ export function createGrabGizmos(scene) {
       handle.visible = true;
       node.getWorldPosition(wp);
       handle.position.copy(wp);
-      const s = 1 + Math.sin(performance.now() / 400 + def.id.length) * 0.08;
-      handle.scale.setScalar(s);
+      // Billboard thin rings toward camera so they stay readable
+      if (camera) {
+        handle.quaternion.copy(camera.quaternion);
+      } else {
+        handle.rotation.set(0, 0, 0);
+      }
+      const hovered = hoverId === def.id;
+      const pulse = 1 + Math.sin(performance.now() / 450 + def.id.length) * 0.04;
+      const base = def.id === 'hips' || def.id.includes('shoulder') ? 1.15 : 1;
+      handle.scale.setScalar((hovered ? pulse * 1.18 : pulse) * base);
+      ringMats[def.id].opacity = hovered ? 1 : 0.82;
+      haloMats[def.id].opacity = hovered ? 0.42 : 0.2;
     }
   }
 
