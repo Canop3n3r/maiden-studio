@@ -36,6 +36,8 @@ import {
   resetSpringBones,
   mirrorCharacterPose,
   pokeCharacter,
+  snapshotCharacterPose,
+  applyCharacterSavedPose,
 } from './characters/character.js';
 import {
   nextStrikeIndex,
@@ -52,6 +54,7 @@ import {
   encodeLookCode,
   decodeLookCode,
 } from './core/saved-looks.js';
+import { createSavedPosesStore } from './core/saved-poses.js';
 import {
   surpriseOutfit,
   validateOutfit,
@@ -70,7 +73,7 @@ import {
   canUndo,
   canRedo,
 } from './core/look-history.js';
-import { STYLE_THEMES, applyStyleTheme } from './core/style-themes.js';
+import { STYLE_THEMES, applyStyleTheme, trioThemeHueShift } from './core/style-themes.js';
 import { setMoodValue } from './core/mood.js';
 import { VRMHumanBoneName } from '@pixiv/three-vrm';
 
@@ -89,7 +92,10 @@ const soapBubbles = createSoapBubbles(studio.scene);
 const cursorSpotlight = createCursorSpotlight(studio.scene);
 const persistence = createPersistence(window.localStorage);
 const savedLooks = createSavedLooksStore(window.localStorage);
+const savedPoses = createSavedPosesStore(window.localStorage);
 const saveData = persistence.load();
+/** @type {string} */
+let lastStyleThemeId = 'sakura-bloom';
 
 /** @type {Record<string, ReturnType<typeof createCharacterFromVRM>>} */
 const characters = {};
@@ -441,7 +447,13 @@ async function boot() {
       toastFor(activeId, zone, expr);
     },
     onModeChange: (mode) => {
-      gizmos.sync(characters[activeId]?.vrm, mode === 'move', null, studio.camera);
+      gizmos.sync(
+        characters[activeId]?.vrm,
+        mode === 'move',
+        null,
+        studio.camera,
+        characters[activeId]?.lookTarget ?? null,
+      );
     },
   });
   applyStageLayout(true);
@@ -469,6 +481,8 @@ async function boot() {
     getEmote: () => activeEmote,
     getFineTune: () => characters[activeId]?.fineTune,
     getSavedLooks: () => savedLooks.load(),
+    getSavedPoses: () => savedPoses.load(),
+    getLastStyleTheme: () => lastStyleThemeId,
     getStageMode: () => stageMode,
     setStageMode,
     getTrioFormation: () => trioFormation,
@@ -511,7 +525,21 @@ async function boot() {
       hud?.refresh();
     },
     applyStyleTheme: (themeId) => {
+      lastStyleThemeId = themeId;
       commitLook(applyStyleTheme(characters[activeId].outfit, themeId));
+    },
+    styleWholeTrio: (themeId) => {
+      const id = themeId || lastStyleThemeId || 'sakura-bloom';
+      lastStyleThemeId = id;
+      for (const cid of CHARACTER_IDS) {
+        const next = applyStyleTheme(characters[cid].outfit, id, {
+          hueShift: trioThemeHueShift(cid),
+        });
+        setCharacterOutfit(characters[cid], validateOutfit(next).outfit);
+      }
+      pushLook(lookHistory, characters[activeId].outfit);
+      syncSaveCharacter();
+      hud?.refresh();
     },
     getStyleThemes: () => STYLE_THEMES,
     setMode: (mode) => controls?.setMode(mode),
@@ -537,11 +565,43 @@ async function boot() {
     setHairSheen: (v) => {
       commitLook({ ...characters[activeId].outfit, hairSheen: v });
     },
+    setHairHighlight: (hex) => {
+      const intensity =
+        hex == null
+          ? 0
+          : Math.max(0.35, characters[activeId].outfit.hairHighlightIntensity ?? 0.45);
+      commitLook({
+        ...characters[activeId].outfit,
+        hairHighlight: hex,
+        hairHighlightIntensity: intensity,
+      });
+    },
+    setHairHighlightIntensity: (v) => {
+      commitLook({ ...characters[activeId].outfit, hairHighlightIntensity: v });
+    },
     setFabricShimmer: (on) => {
       commitLook({ ...characters[activeId].outfit, fabricShimmer: on });
     },
     setEyeSparkle: (v) => {
       commitLook({ ...characters[activeId].outfit, eyeSparkle: v });
+    },
+    saveCurrentPose: (name) => {
+      const snap = snapshotCharacterPose(characters[activeId], activePose);
+      savedPoses.add({ name, ...snap });
+      hud?.refresh();
+    },
+    loadSavedPose: (id) => {
+      const pose = savedPoses.load().find((p) => p.id === id);
+      if (!pose) return;
+      if (pose.characterId !== activeId) selectCharacter(pose.characterId);
+      applyCharacterSavedPose(characters[activeId], pose, performance.now() / 1000);
+      activePose = pose.pose || activePose;
+      syncSaveCharacter();
+      hud?.refresh();
+    },
+    deleteSavedPose: (id) => {
+      savedPoses.remove(id);
+      hud?.refresh();
     },
     setWardrobeItem: (category, itemId) => {
       commitLook({ ...characters[activeId].outfit, [category]: itemId });
@@ -758,6 +818,7 @@ async function boot() {
         pointerNDC: id === activeId ? controls?.pointerNDC : null,
         now: now / 1000,
         camera: studio.camera,
+        moveMode: controls?.getMode() === 'move',
         fireflyWorldPos: fireflyOn && id === activeId ? fly.worldPos : null,
         fireflyNearFace: fireflyOn && id === activeId && fly.nearFace,
         bubbleWorldPos: bubbleTrack && id === activeId ? bubbleTrack : null,
@@ -799,7 +860,13 @@ async function boot() {
     }
 
     controls?.updateCamera(character.group, dt);
-    gizmos.sync(character.vrm, controls?.getMode() === 'move', null, studio.camera);
+    gizmos.sync(
+      character.vrm,
+      controls?.getMode() === 'move',
+      null,
+      studio.camera,
+      character.lookTarget ?? null,
+    );
     studio.update?.(dt);
     studio.updateContactShadow(character.group);
     fx.update(dt);
@@ -908,7 +975,21 @@ async function boot() {
       hud?.refresh();
     },
     getAutoShowcase: () => autoShowcase.enabled,
-    applyStyleTheme: (id) => commitLook(applyStyleTheme(characters[activeId].outfit, id)),
+    applyStyleTheme: (id) => {
+      lastStyleThemeId = id;
+      commitLook(applyStyleTheme(characters[activeId].outfit, id));
+    },
+    styleWholeTrio: (themeId) => {
+      const id = themeId || lastStyleThemeId || 'sakura-bloom';
+      lastStyleThemeId = id;
+      for (const cid of CHARACTER_IDS) {
+        const next = applyStyleTheme(characters[cid].outfit, id, {
+          hueShift: trioThemeHueShift(cid),
+        });
+        setCharacterOutfit(characters[cid], validateOutfit(next).outfit);
+      }
+      hud?.refresh();
+    },
     undoLook: () => {
       const { outfit } = undoLook(lookHistory);
       if (!outfit) return;
