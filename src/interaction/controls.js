@@ -5,6 +5,7 @@ import {
   startPullCharacter,
   movePullCharacter,
   endPullCharacter,
+  aimCharacterGaze,
 } from '../characters/character.js';
 import { applyMoodEvent } from '../core/mood.js';
 import { refineZone } from '../characters/lookdev.js';
@@ -247,6 +248,12 @@ export function createControls({
         if (!hit.object.userData.gizmoId) {
           zone = refineZone(zone, hit.point, character.group);
         }
+        if (zone === 'gaze' || hit.object.userData.isGaze || hit.object.userData.gizmoId === 'gaze') {
+          dragKind = 'gaze';
+          aimCharacterGaze(character, hit.point);
+          onMoodChange?.();
+          return;
+        }
         if (PULL_ZONES.has(zone) || hit.object.userData.gizmoId) {
           dragKind = 'pull';
           const side = inferSide(hit, character);
@@ -338,6 +345,11 @@ export function createControls({
         startPullCharacter(character, worldFromPointer(y), performance.now() / 1000, zone, side);
         onMoodChange?.();
       }
+      return;
+    }
+
+    if (dragKind === 'gaze') {
+      aimCharacterGaze(character, worldFromPointer(1.52));
       return;
     }
 

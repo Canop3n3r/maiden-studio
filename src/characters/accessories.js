@@ -19,16 +19,20 @@ const BONE = VRMHumanBoneName;
 function mat(color, finish = 'silk', opts = {}) {
   const metalness = finish === 'metallic' ? 0.78 : finish === 'leather' ? 0.12 : 0.06;
   const roughness = finish === 'metallic' ? 0.26 : finish === 'silk' ? 0.4 : finish === 'leather' ? 0.72 : 0.82;
-  return new THREE.MeshStandardMaterial({
+  /** @type {ConstructorParameters<typeof THREE.MeshStandardMaterial>[0]} */
+  const params = {
     color: color.clone(),
     metalness,
     roughness,
     side: THREE.DoubleSide,
     transparent: Boolean(opts.transparent),
     opacity: opts.opacity ?? 1,
-    emissive: opts.emissive ? new THREE.Color(opts.emissive) : undefined,
-    emissiveIntensity: opts.emissiveIntensity ?? 0,
-  });
+  };
+  if (opts.emissive) {
+    params.emissive = new THREE.Color(opts.emissive);
+    params.emissiveIntensity = opts.emissiveIntensity ?? 0.12;
+  }
+  return new THREE.MeshStandardMaterial(params);
 }
 
 /** Flat ribbon loop via thin torus segment scaled into a petal. */
@@ -138,6 +142,8 @@ function glasses(color, finish) {
     opacity: 0.22,
     metalness: 0.35,
     roughness: 0.08,
+    depthTest: true,
+    depthWrite: false,
   });
   for (const side of [-1, 1]) {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0032, 8, 28), m);
@@ -157,6 +163,100 @@ function glasses(color, finish) {
     g.add(arm);
   }
   g.add(bridge);
+  return g;
+}
+
+/** Slender gold / rose-gold wire-frame round anime glasses with tinted lenses. */
+function wireFrameGlasses(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-wire-glasses';
+  const wire = mat(color.clone().offsetHSL(0.02, 0.12, 0.08), finish === 'silk' ? 'metallic' : finish);
+  const lensTint = color.clone().offsetHSL(0.45, -0.15, 0.35);
+  const lensMat = new THREE.MeshStandardMaterial({
+    color: lensTint,
+    transparent: true,
+    opacity: 0.18,
+    metalness: 0.2,
+    roughness: 0.06,
+    depthTest: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const eyeY = 0.016;
+  const eyeZ = 0.094;
+  const eyeSep = 0.033;
+  const rimR = 0.024;
+  for (const side of [-1, 1]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(rimR, 0.0018, 10, 36), wire);
+    rim.position.set(side * eyeSep, eyeY, eyeZ);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(rimR - 0.002, 28), lensMat);
+    lens.position.set(side * eyeSep, eyeY, eyeZ + 0.0008);
+    g.add(rim, lens);
+  }
+  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0014, 0.014, 8), wire);
+  bridge.rotation.z = Math.PI / 2;
+  bridge.position.set(0, eyeY + 0.002, eyeZ);
+  const nosePad = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 8, 6), wire);
+  nosePad.scale.set(0.7, 1.1, 0.55);
+  nosePad.position.set(0, eyeY - 0.01, eyeZ - 0.004);
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.058, 8), wire);
+    arm.rotation.z = Math.PI / 2;
+    arm.rotation.y = side * -0.72;
+    arm.position.set(side * 0.058, eyeY, 0.062);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.003, 8, 6), wire);
+    tip.position.set(side * 0.082, eyeY - 0.004, 0.038);
+    g.add(arm, tip);
+  }
+  g.add(bridge, nosePad);
+  // Sit cleanly on the nose bridge for Face/Upper close-ups
+  g.position.set(0, 0.002, 0.002);
+  g.scale.setScalar(1.02);
+  return g;
+}
+
+/** Delicate sculpted silk ribbon bow attached to the side of the head bone. */
+function sideSilkRibbon(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-side-ribbon';
+  const m = mat(color, finish);
+  const mDark = mat(color.clone().multiplyScalar(0.78), finish);
+  const mHi = mat(color.clone().offsetHSL(0, -0.05, 0.12), finish === 'matte' ? 'silk' : finish);
+
+  const left = ribbonLoop(m, 1.15, 0.78, 0.48);
+  left.rotation.set(0.2, 0.65, 0.95);
+  left.position.set(-0.02, 0.004, 0);
+  const right = ribbonLoop(mHi, 1.15, 0.78, 0.48);
+  right.rotation.set(0.2, -0.65, -0.95);
+  right.position.set(0.02, 0.004, 0);
+
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 10), mDark);
+  knot.scale.set(1.2, 0.78, 0.65);
+
+  const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0035, 8, 16, Math.PI * 1.4), m);
+  wrap.rotation.x = Math.PI / 2;
+  wrap.scale.set(1.1, 0.7, 1);
+
+  const tailGeo = new THREE.BoxGeometry(0.014, 0.068, 0.0035);
+  const tailL = new THREE.Mesh(tailGeo, m);
+  tailL.position.set(-0.014, -0.038, 0.002);
+  tailL.rotation.z = 0.32;
+  const tipL = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.016, 4), m);
+  tipL.position.set(-0.024, -0.072, 0.002);
+  tipL.rotation.z = 0.32;
+
+  const tailR = new THREE.Mesh(tailGeo, mHi);
+  tailR.position.set(0.014, -0.038, 0.002);
+  tailR.rotation.z = -0.32;
+  const tipR = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.016, 4), mHi);
+  tipR.position.set(0.024, -0.072, 0.002);
+  tipR.rotation.z = -0.32;
+
+  g.add(left, right, knot, wrap, tailL, tipL, tailR, tipR);
+  // Temple / side-of-head mount — clean against hair, stacks with glasses
+  g.position.set(0.078, 0.108, 0.028);
+  g.rotation.set(0.12, 0.48, 0.18);
+  g.scale.setScalar(0.88);
   return g;
 }
 
@@ -650,6 +750,8 @@ export const ACCESSORY_DEFS = [
   { id: 'acc-circlet', name: 'Silver Circlet', bone: BONE.Head, build: circlet },
   { id: 'acc-cat-ears', name: 'Cat Ears', bone: BONE.Head, build: catEars },
   { id: 'acc-glasses', name: 'Round Glasses', bone: BONE.Head, build: glasses },
+  { id: 'acc-wire-glasses', name: 'Wire-Frame Round Glasses', bone: BONE.Head, build: wireFrameGlasses },
+  { id: 'acc-side-ribbon', name: 'Side Silk Hair Ribbon', bone: BONE.Head, build: sideSilkRibbon },
   { id: 'acc-choker', name: 'Gem Choker', bone: BONE.Neck, build: choker },
   { id: 'acc-halo', name: 'Floating Halo', bone: BONE.Head, build: halo },
   { id: 'acc-filigree-halo', name: 'Celestial Filigree Halo', bone: BONE.Head, build: filigreeHalo },
@@ -746,7 +848,20 @@ export function clearAccessories(vrm) {
   vrm.scene.traverse((obj) => {
     if (obj.userData?.isAccessoryRoot) toRemove.push(obj);
   });
-  for (const obj of toRemove) obj.parent?.remove(obj);
+  for (const obj of toRemove) {
+    obj.traverse((child) => {
+      if (child.isMesh) {
+        child.geometry?.dispose?.();
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const m of mats) {
+          if (!m) continue;
+          m.map?.dispose?.();
+          m.dispose?.();
+        }
+      }
+    });
+    obj.parent?.remove(obj);
+  }
 }
 
 /**
@@ -818,6 +933,7 @@ export function applyAccessories(vrm, slotsOrId, hex = '#c45c5c', finish = 'silk
       const slot =
         def?.id === 'acc-choker' ||
         def?.id === 'acc-glasses' ||
+        def?.id === 'acc-wire-glasses' ||
         def?.id === 'acc-pearl-necklace' ||
         def?.id === 'acc-shawl'
           ? 'face'

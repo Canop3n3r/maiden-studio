@@ -135,6 +135,11 @@ export function applyLookdev(vrm, characterId, outfit = null, opts = {}) {
   const hairSheen = opts.hairSheen ?? outfit?.hairSheen ?? 0.45;
   const fabricShimmer = opts.fabricShimmer ?? outfit?.fabricShimmer ?? false;
   const eyeSparkle = opts.eyeSparkle ?? outfit?.eyeSparkle ?? 0.35;
+  const hairHighlight = opts.hairHighlight ?? outfit?.hairHighlight ?? null;
+  const hairHighlightIntensity = Math.min(
+    1,
+    Math.max(0, opts.hairHighlightIntensity ?? outfit?.hairHighlightIntensity ?? 0),
+  );
 
   vrm.scene.traverse((obj) => {
     if (!obj.isMesh && !obj.isSkinnedMesh) return;
@@ -193,11 +198,19 @@ export function applyLookdev(vrm, characterId, outfit = null, opts = {}) {
             mat.clearcoatRoughness = Math.max(0.12, 0.55 - hairSheen * 0.35);
           }
           if ('sheen' in mat) {
-            mat.sheen = 0.35 + hairSheen * 0.55;
+            mat.sheen = 0.35 + hairSheen * 0.55 + hairHighlightIntensity * 0.2;
             mat.sheenRoughness = Math.max(0.15, 0.5 - hairSheen * 0.28);
             if (mat.sheenColor) {
               mat.sheenColor.copy(hairColor).lerp(new THREE.Color('#ffffff'), 0.35 + hairSheen * 0.35);
+              if (hairHighlight && hairHighlightIntensity > 0.01) {
+                mat.sheenColor.lerp(new THREE.Color(hairHighlight), 0.35 + hairHighlightIntensity * 0.55);
+              }
             }
+          }
+          if (hairHighlight && hairHighlightIntensity > 0.01 && mat.emissive) {
+            const hi = new THREE.Color(hairHighlight);
+            mat.emissive.copy(hairColor).lerp(hi, 0.55);
+            mat.emissiveIntensity = Math.max(mat.emissiveIntensity ?? 0, 0.06 + hairHighlightIntensity * 0.22);
           }
           if ('roughness' in mat) {
             mat.roughness = Math.max(0.18, 0.55 - hairSheen * 0.28);

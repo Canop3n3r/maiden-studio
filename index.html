@@ -195,6 +195,11 @@
               </div>
               <p class="section-label">Style Themes</p>
               <div id="theme-list" class="chip-grid"></div>
+              <div class="wardrobe-actions" id="trio-theme-sync-row" hidden>
+                <button type="button" id="btn-style-whole-trio" class="action-btn primary">
+                  Style Whole Trio
+                </button>
+              </div>
               <p class="section-label">Presets</p>
               <div id="preset-list" class="chip-grid"></div>
               <p class="section-label">Recolor</p>
@@ -216,6 +221,20 @@
                   max="100"
                   value="45"
                   aria-label="Hair Sheen"
+                />
+              </div>
+              <p class="section-label">Hair Highlight Sheen</p>
+              <div id="hair-highlight-swatches" class="swatch-row"></div>
+              <div class="blush-row">
+                <span class="mood-label">Highlight Intensity</span>
+                <input
+                  type="range"
+                  id="hair-highlight-slider"
+                  class="mood-slider"
+                  min="0"
+                  max="100"
+                  value="0"
+                  aria-label="Hair Highlight Intensity"
                 />
               </div>
               <div class="blush-row">
@@ -289,6 +308,11 @@
                 <input type="checkbox" id="hold-pose-toggle" />
                 <span>Hold Pose (vs Spring Back)</span>
               </label>
+              <p class="section-label">Saved Poses</p>
+              <div id="saved-poses" class="chip-grid"></div>
+              <div class="wardrobe-actions">
+                <button type="button" id="btn-save-pose" class="action-btn primary">Save Current Pose</button>
+              </div>
               <div class="wardrobe-actions">
                 <button type="button" id="btn-freeze" class="action-btn">Freeze Frame</button>
                 <button type="button" id="btn-reset-pose" class="action-btn">Reset Pose</button>

@@ -48,9 +48,13 @@ export function createHUD(api) {
   const autoShowcaseToggle = document.getElementById('auto-showcase-toggle');
   const vignetteToggle = document.getElementById('vignette-toggle');
   const hairSheenSlider = document.getElementById('hair-sheen-slider');
+  const hairHighlightSlider = document.getElementById('hair-highlight-slider');
+  const hairHighlightSwatches = document.getElementById('hair-highlight-swatches');
   const eyeSparkleSlider = document.getElementById('eye-sparkle-slider');
   const cheekAccentList = document.getElementById('cheek-accent-list');
   const themeList = document.getElementById('theme-list');
+  const trioThemeSyncRow = document.getElementById('trio-theme-sync-row');
+  const savedPosesEl = document.getElementById('saved-poses');
   const undoLookBtn = document.getElementById('btn-undo-look');
   const redoLookBtn = document.getElementById('btn-redo-look');
   const emoteList = document.getElementById('emote-list');
@@ -273,15 +277,90 @@ export function createHUD(api) {
   function renderThemes() {
     if (!themeList) return;
     themeList.innerHTML = '';
+    const activeTheme = api.getLastStyleTheme?.() ?? null;
     for (const theme of api.getStyleThemes?.() ?? []) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'chip';
+      btn.className = `chip${activeTheme === theme.id ? ' active' : ''}`;
       btn.textContent = theme.name;
       btn.addEventListener('click', () => api.applyStyleTheme?.(theme.id));
       themeList.appendChild(btn);
     }
+    if (trioThemeSyncRow) {
+      trioThemeSyncRow.hidden = (api.getStageMode?.() ?? 'solo') !== 'trio';
+    }
   }
+
+  document.getElementById('btn-style-whole-trio')?.addEventListener('click', () => {
+    api.styleWholeTrio?.(api.getLastStyleTheme?.() ?? 'sakura-bloom');
+  });
+
+  function renderHairHighlights(outfit) {
+    if (!hairHighlightSwatches) return;
+    hairHighlightSwatches.innerHTML = '';
+    const current = outfit?.hairHighlight;
+    const none = document.createElement('button');
+    none.type = 'button';
+    none.className = `swatch${!current ? ' active' : ''}`;
+    none.style.background = 'linear-gradient(135deg,#2a2228,#6e6360)';
+    none.title = 'None';
+    none.addEventListener('click', () => api.setHairHighlight?.(null));
+    hairHighlightSwatches.appendChild(none);
+    for (const hex of COLOR_PALETTES.hairHighlight ?? []) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `swatch${current?.toLowerCase() === hex.toLowerCase() ? ' active' : ''}`;
+      btn.style.background = hex;
+      btn.title = hex;
+      btn.addEventListener('click', () => api.setHairHighlight?.(hex));
+      hairHighlightSwatches.appendChild(btn);
+    }
+    if (hairHighlightSlider && document.activeElement !== hairHighlightSlider) {
+      hairHighlightSlider.value = String(Math.round((outfit?.hairHighlightIntensity ?? 0) * 100));
+    }
+  }
+
+  hairHighlightSlider?.addEventListener('input', () => {
+    api.setHairHighlightIntensity?.(Number(hairHighlightSlider.value) / 100);
+  });
+
+  function renderSavedPoses() {
+    if (!savedPosesEl) return;
+    savedPosesEl.innerHTML = '';
+    const poses = api.getSavedPoses?.() ?? [];
+    if (!poses.length) {
+      const empty = document.createElement('p');
+      empty.className = 'section-label';
+      empty.textContent = 'No saved poses yet';
+      savedPosesEl.appendChild(empty);
+      return;
+    }
+    for (const pose of poses) {
+      const wrap = document.createElement('div');
+      wrap.className = 'saved-look-row';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip saved-look-chip';
+      btn.innerHTML = `<span class="look-label">${pose.name}<span class="sub">${pose.characterId}</span></span>`;
+      btn.addEventListener('click', () => api.loadSavedPose?.(pose.id));
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'chip danger';
+      del.textContent = '×';
+      del.title = 'Delete';
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        api.deleteSavedPose?.(pose.id);
+      });
+      wrap.append(btn, del);
+      savedPosesEl.appendChild(wrap);
+    }
+  }
+
+  document.getElementById('btn-save-pose')?.addEventListener('click', () => {
+    const name = prompt('Name this pose', 'Custom Pose');
+    if (name) api.saveCurrentPose?.(name);
+  });
 
   function syncLookHistoryButtons() {
     if (undoLookBtn) undoLookBtn.disabled = !api.canUndoLook?.();
@@ -597,6 +676,8 @@ export function createHUD(api) {
   renderBackdrops(api.getBackdrop());
   renderCameraPresets(api.getCameraPreset?.() ?? 'full');
   renderSavedLooks();
+  renderSavedPoses();
+  renderHairHighlights(api.getOutfit());
   if (holdPoseToggle) holdPoseToggle.checked = Boolean(api.getHoldPose?.());
   if (windSlider) windSlider.value = String(Math.round((api.getWind?.() ?? 0.15) * 100));
   if (keyLightSlider) keyLightSlider.value = String(Math.round(api.getKeyLightAngle?.() ?? 42));
@@ -640,12 +721,14 @@ export function createHUD(api) {
       renderSwatches(api.getOutfit());
       renderAccessories(api.getOutfit());
       renderCheekAccents(api.getOutfit());
+      renderHairHighlights(api.getOutfit());
       renderEmotes(api.getEmote?.());
       renderPoses(api.getPose());
       renderExpressions(api.getExpression?.());
       renderBackdrops(api.getBackdrop());
       renderCameraPresets(api.getCameraPreset?.() ?? 'full');
       renderSavedLooks();
+      renderSavedPoses();
       if (holdPoseToggle) holdPoseToggle.checked = Boolean(api.getHoldPose?.());
       syncPill(fireflyToggle, Boolean(api.getFirefly?.()));
       syncPill(bubblesToggle, Boolean(api.getBubbles?.()));

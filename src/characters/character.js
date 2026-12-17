@@ -191,6 +191,8 @@ export function setCharacterOutfit(character, outfit) {
     hairSheen: outfit.hairSheen,
     fabricShimmer: outfit.fabricShimmer,
     eyeSparkle: outfit.eyeSparkle,
+    hairHighlight: outfit.hairHighlight,
+    hairHighlightIntensity: outfit.hairHighlightIntensity,
   });
   const accId = primaryAccessoryId(outfit.accessories) || outfit.accessory;
   applyAccessories(
@@ -388,7 +390,8 @@ export function updateCharacter(character, dt, ctx = {}) {
   const fireflyPos = ctx.fireflyWorldPos;
   const bubblePos = ctx.bubbleWorldPos;
   const trackPos = fireflyPos || bubblePos;
-  if (trackPos && character.lookTarget) {
+  const gazeHeld = now < (character.gazeHoldUntil ?? 0) || ctx.moveMode;
+  if (trackPos && character.lookTarget && !gazeHeld) {
     character.lookTarget.position.lerp(trackPos, 0.35);
     character.fireflyTrack = trackPos;
     if (fireflyPos && ctx.fireflyNearFace) {
@@ -399,7 +402,7 @@ export function updateCharacter(character, dt, ctx = {}) {
     } else if (fireflyPos && now < character.fireflyNearUntil) {
       character.expression = triggerExpression(character.expression, 'amused', now, 0.6);
     }
-  } else if (ctx.pointerNDC && character.lookTarget) {
+  } else if (ctx.pointerNDC && character.lookTarget && !gazeHeld) {
     const head = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.Head);
     const headPos = new THREE.Vector3();
     head?.getWorldPosition(headPos);
@@ -815,6 +818,9 @@ export function pokeCharacter(character, zone, now, hitPoint = null, opts = {}) 
     character.headTilt = impulse1D(character.headTilt, 1.6 * (Math.random() > 0.5 ? 1 : -1));
     character.blushBoost = Math.min(1, character.blushBoost + 0.55);
     character.recoil = impulse1D(character.recoil, 0.6 * strength);
+    // Juicy elastic micro-bounce — hair / skirt springs + posture
+    character.hop = impulse1D(character.hop, 0.28);
+    character.wind = triggerWindGust(character.wind, 0.32);
   } else if (z === 'face' || z === 'cheek') {
     // Cheek poke — surprised / pout + blush + recoil
     const faceExpr = character.id === 'sera' ? 'skeptical' : Math.random() > 0.45 ? 'surprised' : 'pout';
@@ -822,6 +828,8 @@ export function pokeCharacter(character, zone, now, hitPoint = null, opts = {}) 
     character.blushBoost = Math.min(1, character.blushBoost + 0.4);
     character.recoil = impulse1D(character.recoil, 2.2 * strength);
     character.headTilt = impulse1D(character.headTilt, -1.2);
+    character.hop = impulse1D(character.hop, 0.22);
+    character.wind = triggerWindGust(character.wind, 0.26);
   } else if (z === 'shoulder') {
     // Shoulder tap — glance toward that side with curious/surprised micro-expression
     const glance = side === 'right' ? -1.4 : 1.4;
@@ -897,6 +905,65 @@ export function movePullCharacter(character, worldPoint) {
 export function endPullCharacter(character, now) {
   character.pull = endPull(character.pull);
   character.mood = applyMoodEvent(character.mood, character.id, 'pull', now);
+  // Limb release — elastic micro-bounce so spring bones settle with life
+  character.hop = impulse1D(character.hop, 0.2);
+  character.wind = triggerWindGust(character.wind, 0.3);
+}
+
+/**
+ * Aim head / eyes toward a world-space point (Move-mode gaze gizmo).
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {THREE.Vector3} worldPoint
+ */
+export function aimCharacterGaze(character, worldPoint) {
+  if (!character?.lookTarget || !worldPoint) return;
+  // Match existing lookAt convention: store world-space aim on the look target
+  const head = character.vrm?.humanoid?.getNormalizedBoneNode(VRMHumanBoneName.Head);
+  const headWp = new THREE.Vector3(0, 1.45, 0);
+  if (head) head.getWorldPosition(headWp);
+  const aim = worldPoint.clone();
+  aim.x = headWp.x + Math.max(-0.7, Math.min(0.7, aim.x - headWp.x));
+  aim.y = headWp.y + Math.max(-0.45, Math.min(0.45, aim.y - headWp.y));
+  aim.z = headWp.z + Math.max(0.35, Math.min(1.4, Math.abs(aim.z - headWp.z) || 0.9));
+  character.lookTarget.position.lerp(aim, 0.6);
+  character.gazeHoldUntil = (character.time ?? performance.now() / 1000) + 2.5;
+
+  const dx = character.lookTarget.position.x - headWp.x;
+  const dy = character.lookTarget.position.y - headWp.y;
+  character.fineTune = validateFineTune({
+    ...character.fineTune,
+    headTurn: Math.max(-1, Math.min(1, dx * 1.6)),
+    headTilt: Math.max(-1, Math.min(1, -dy * 1.25)),
+  });
+}
+
+/**
+ * Snapshot Move-mode limb offsets + fine-tune + expression for Saved Poses.
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {string} [poseId]
+ */
+export function snapshotCharacterPose(character, poseId = 'relaxed') {
+  return {
+    characterId: character.id,
+    limbOffsets: { ...(character.limbOffsets ?? {}) },
+    fineTune: validateFineTune(character.fineTune),
+    expression: character.expression?.current ?? 'neutral',
+    pose: poseId,
+  };
+}
+
+/**
+ * Restore a saved custom pose onto a character.
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {{ limbOffsets?: object, fineTune?: object, expression?: string, pose?: string }} saved
+ * @param {number} now
+ */
+export function applyCharacterSavedPose(character, saved, now = performance.now() / 1000) {
+  if (!saved) return;
+  character.limbOffsets = saved.limbOffsets ? { ...saved.limbOffsets } : {};
+  character.fineTune = validateFineTune(saved.fineTune);
+  if (saved.pose) setCharacterPose(character, saved.pose, now);
+  if (saved.expression) setCharacterExpression(character, saved.expression, now);
 }
 
 export function setCharacterPose(character, poseId, now) {

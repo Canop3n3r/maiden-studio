@@ -32,6 +32,7 @@ export const ACCESSORY_SLOTS = Object.freeze([
     items: Object.freeze([
       'acc-none',
       'acc-bow',
+      'acc-side-ribbon',
       'acc-circlet',
       'acc-cat-ears',
       'acc-plush-ears',
@@ -42,7 +43,13 @@ export const ACCESSORY_SLOTS = Object.freeze([
   {
     id: 'face',
     label: 'Face & Neck',
-    items: Object.freeze(['acc-none', 'acc-glasses', 'acc-choker', 'acc-pearl-necklace']),
+    items: Object.freeze([
+      'acc-none',
+      'acc-wire-glasses',
+      'acc-glasses',
+      'acc-choker',
+      'acc-pearl-necklace',
+    ]),
   },
   {
     id: 'back',
@@ -168,6 +175,14 @@ export const COLOR_PALETTES = Object.freeze({
     '#8b4a6b',
     '#2a3a5a',
   ],
+  hairHighlight: [
+    '#c8b8e8', // lavender
+    '#d4a574', // rose-gold
+    '#7ec8e8', // cyan
+    '#d8e0e8', // silver
+    '#f0c0d0', // soft rose
+    '#e8e0a0', // warm champagne
+  ],
   eyes: [
     '#8a6a3a',
     '#2f8a5a',
@@ -227,6 +242,20 @@ export const WARDROBE_ITEMS = Object.freeze([
   { id: 'acc-circlet', name: 'Silver Circlet', category: 'accessory', tags: ['fantasy'], defaultColor: '#e0c35a', defaultFinish: 'metallic' },
   { id: 'acc-cat-ears', name: 'Cat Ears', category: 'accessory', defaultColor: '#2a1a18', defaultFinish: 'matte' },
   { id: 'acc-glasses', name: 'Round Glasses', category: 'accessory', defaultColor: '#1a1520', defaultFinish: 'metallic' },
+  {
+    id: 'acc-wire-glasses',
+    name: 'Wire-Frame Round Glasses',
+    category: 'accessory',
+    defaultColor: '#d4a574',
+    defaultFinish: 'metallic',
+  },
+  {
+    id: 'acc-side-ribbon',
+    name: 'Side Silk Hair Ribbon',
+    category: 'accessory',
+    defaultColor: '#c45c7a',
+    defaultFinish: 'silk',
+  },
   { id: 'acc-choker', name: 'Gem Choker', category: 'accessory', defaultColor: '#c8d0d8', defaultFinish: 'metallic' },
   { id: 'acc-halo', name: 'Floating Halo', category: 'accessory', tags: ['fantasy'], defaultColor: '#ffe8a0', defaultFinish: 'metallic' },
   { id: 'acc-wings', name: 'Fairy Wings', category: 'accessory', tags: ['fantasy'], defaultColor: '#e8e0f8', defaultFinish: 'silk' },
@@ -617,6 +646,8 @@ export function defaultOutfit() {
     fabricShimmer: false,
     eyeSparkle: 0.35,
     cheekAccent: 'none',
+    hairHighlight: null,
+    hairHighlightIntensity: 0,
   };
 }
 
@@ -675,6 +706,16 @@ export function validateOutfit(outfit) {
         ? Math.min(1, Math.max(0, outfit.eyeSparkle))
         : base.eyeSparkle,
     cheekAccent: normalizeCheekAccent(outfit?.cheekAccent),
+    hairHighlight:
+      typeof outfit?.hairHighlight === 'string' && /^#?[0-9a-fA-F]{6}$/.test(outfit.hairHighlight)
+        ? outfit.hairHighlight.startsWith('#')
+          ? outfit.hairHighlight
+          : `#${outfit.hairHighlight}`
+        : null,
+    hairHighlightIntensity:
+      typeof outfit?.hairHighlightIntensity === 'number'
+        ? Math.min(1, Math.max(0, outfit.hairHighlightIntensity))
+        : base.hairHighlightIntensity,
   };
 
   // Migrate legacy single accessory → multi-slot when slots are all empty

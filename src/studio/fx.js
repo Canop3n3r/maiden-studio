@@ -203,6 +203,14 @@ export function createFxLayer(scene) {
 
 const GIZMO_DEFS = [
   { id: 'head', bone: VRMHumanBoneName.Head, color: '#f0c878', zone: 'head', side: null },
+  {
+    id: 'gaze',
+    bone: VRMHumanBoneName.Head,
+    color: '#e8c878',
+    zone: 'gaze',
+    side: null,
+    isGaze: true,
+  },
   { id: 'l_hand', bone: VRMHumanBoneName.LeftHand, color: '#78c8f0', zone: 'hand', side: 'left' },
   { id: 'r_hand', bone: VRMHumanBoneName.RightHand, color: '#78c8f0', zone: 'hand', side: 'right' },
   { id: 'l_shoulder', bone: VRMHumanBoneName.LeftShoulder, color: '#a8e090', zone: 'shoulder', side: 'left' },
@@ -234,27 +242,30 @@ export function createGrabGizmos(scene) {
     wrap.userData.interact = true;
     wrap.userData.zone = def.zone;
     wrap.userData.limbSide = def.side;
+    wrap.userData.isGaze = Boolean(def.isGaze);
 
     const ringMat = new THREE.MeshBasicMaterial({
       color: def.color,
       transparent: true,
-      opacity: 0.88,
+      opacity: def.isGaze ? 0.92 : 0.88,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     const haloMat = new THREE.MeshBasicMaterial({
       color: def.color,
       transparent: true,
-      opacity: 0.22,
+      opacity: def.isGaze ? 0.28 : 0.22,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    // Thin crisp torus ring + soft outer halo
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0032, 8, 36), ringMat);
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.006, 6, 28), haloMat);
+    // Thin crisp torus ring + soft outer halo (gaze uses a smaller gold aim ring)
+    const ringR = def.isGaze ? 0.028 : 0.042;
+    const haloR = def.isGaze ? 0.036 : 0.052;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, def.isGaze ? 0.0026 : 0.0032, 8, 36), ringMat);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(haloR, def.isGaze ? 0.005 : 0.006, 6, 28), haloMat);
     // Tiny invisible hit sphere so raycasts still catch easily
     const hit = new THREE.Mesh(
-      new THREE.SphereGeometry(0.048, 10, 8),
+      new THREE.SphereGeometry(def.isGaze ? 0.04 : 0.048, 10, 8),
       new THREE.MeshBasicMaterial({
         transparent: true,
         opacity: 0,
@@ -266,7 +277,21 @@ export function createGrabGizmos(scene) {
     hit.userData.interact = true;
     hit.userData.zone = def.zone;
     hit.userData.limbSide = def.side;
-    wrap.add(halo, ring, hit);
+    hit.userData.isGaze = Boolean(def.isGaze);
+    if (def.isGaze) {
+      const gem = new THREE.Mesh(
+        new THREE.SphereGeometry(0.008, 10, 8),
+        new THREE.MeshBasicMaterial({
+          color: '#ffe8a0',
+          transparent: true,
+          opacity: 0.95,
+          depthWrite: false,
+        }),
+      );
+      wrap.add(halo, ring, gem, hit);
+    } else {
+      wrap.add(halo, ring, hit);
+    }
     group.add(wrap);
     handles[def.id] = wrap;
     ringMats[def.id] = ringMat;
@@ -280,12 +305,15 @@ export function createGrabGizmos(scene) {
    * @param {boolean} visible
    * @param {string | null} [hover]
    * @param {THREE.Camera | null} [camera]
+   * @param {THREE.Object3D | null} [lookTarget]
    */
-  function sync(vrm, visible, hover = null, camera = null) {
+  function sync(vrm, visible, hover = null, camera = null, lookTarget = null) {
     group.visible = visible;
     hoverId = hover;
     if (!visible || !vrm) return;
     const wp = new THREE.Vector3();
+    const camPos = new THREE.Vector3();
+    const lookWp = new THREE.Vector3();
     for (const def of GIZMO_DEFS) {
       const handle = handles[def.id];
       let node = vrm.humanoid.getNormalizedBoneNode(def.bone);
@@ -307,7 +335,24 @@ export function createGrabGizmos(scene) {
       }
       handle.visible = true;
       node.getWorldPosition(wp);
-      handle.position.copy(wp);
+      if (def.isGaze) {
+        // Float the gold gaze ring toward the look target / camera so it reads as head-aim
+        if (lookTarget) {
+          lookTarget.getWorldPosition(lookWp);
+          handle.position.lerpVectors(wp, lookWp, 0.55);
+          handle.position.y += 0.01;
+        } else if (camera) {
+          camera.getWorldPosition(camPos);
+          const dir = camPos.clone().sub(wp).normalize();
+          handle.position.copy(wp).addScaledVector(dir, 0.2);
+          handle.position.y += 0.015;
+        } else {
+          handle.position.copy(wp);
+          handle.position.z += 0.18;
+        }
+      } else {
+        handle.position.copy(wp);
+      }
       // Billboard thin rings toward camera so they stay readable
       if (camera) {
         handle.quaternion.copy(camera.quaternion);
@@ -316,10 +361,10 @@ export function createGrabGizmos(scene) {
       }
       const hovered = hoverId === def.id;
       const pulse = 1 + Math.sin(performance.now() / 450 + def.id.length) * 0.04;
-      const base = def.id === 'hips' || def.id.includes('shoulder') ? 1.15 : 1;
+      const base = def.isGaze ? 0.95 : def.id === 'hips' || def.id.includes('shoulder') ? 1.15 : 1;
       handle.scale.setScalar((hovered ? pulse * 1.18 : pulse) * base);
-      ringMats[def.id].opacity = hovered ? 1 : 0.82;
-      haloMats[def.id].opacity = hovered ? 0.42 : 0.2;
+      ringMats[def.id].opacity = hovered ? 1 : def.isGaze ? 0.9 : 0.82;
+      haloMats[def.id].opacity = hovered ? 0.42 : def.isGaze ? 0.26 : 0.2;
     }
   }
 
