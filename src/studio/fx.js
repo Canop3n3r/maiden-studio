@@ -336,19 +336,22 @@ export function createGrabGizmos(scene) {
       handle.visible = true;
       node.getWorldPosition(wp);
       if (def.isGaze) {
-        // Float the gold gaze ring toward the look target / camera so it reads as head-aim
-        if (lookTarget) {
-          lookTarget.getWorldPosition(lookWp);
-          handle.position.lerpVectors(wp, lookWp, 0.55);
-          handle.position.y += 0.01;
-        } else if (camera) {
+        // Always anchor near the head — lookTarget can be far in world space and drag the ring down
+        if (camera) {
           camera.getWorldPosition(camPos);
           const dir = camPos.clone().sub(wp).normalize();
-          handle.position.copy(wp).addScaledVector(dir, 0.2);
-          handle.position.y += 0.015;
+          handle.position.copy(wp).addScaledVector(dir, 0.22);
+          handle.position.y += 0.02;
+          if (lookTarget) {
+            lookTarget.getWorldPosition(lookWp);
+            // Nudge slightly toward current look aim without leaving the face volume
+            handle.position.lerp(lookWp, 0.18);
+            handle.position.y = Math.max(handle.position.y, wp.y - 0.02);
+          }
         } else {
           handle.position.copy(wp);
-          handle.position.z += 0.18;
+          handle.position.z -= 0.2;
+          handle.position.y += 0.02;
         }
       } else {
         handle.position.copy(wp);

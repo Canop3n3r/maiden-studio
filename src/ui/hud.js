@@ -130,6 +130,7 @@ export function createHUD(api) {
   function syncTrioFormations() {
     const trio = (api.getStageMode?.() ?? 'solo') === 'trio';
     trioFormationsEl?.classList.toggle('hidden', !trio);
+    if (trioThemeSyncRow) trioThemeSyncRow.hidden = !trio;
     const active = api.getTrioFormation?.() ?? 'classic';
     document.querySelectorAll('.formation-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.formation === active);
