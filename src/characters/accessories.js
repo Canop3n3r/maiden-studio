@@ -347,37 +347,43 @@ function pearlNecklace(color, finish) {
   });
   crystal.roughness = 0.18;
   crystal.metalness = 0.55;
-  // Snug collarbone curve — individual gleaming pearl beads (no torus ring)
+  // Snug collarbone curve — individual gleaming pearl beads sit OUTSIDE the collar mesh
   const n = 16;
-  const r = 0.048;
+  const r = 0.055;
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
-    const a = -0.9 + t * 1.8;
+    const a = -0.95 + t * 1.9;
     const mid = i === Math.floor(n / 2);
     const bead = new THREE.Mesh(
-      new THREE.SphereGeometry(mid ? 0.007 : 0.0058, 12, 10),
+      new THREE.SphereGeometry(mid ? 0.008 : 0.0065, 12, 10),
       pearl,
     );
     bead.position.set(
       Math.sin(a) * r,
-      -0.042 + Math.cos(a) * 0.008,
-      0.036 + Math.cos(a) * 0.016,
+      -0.05 + Math.cos(a) * 0.01,
+      0.055 + Math.cos(a) * 0.012,
     );
-    bead.renderOrder = 5;
+    bead.renderOrder = 20;
+    bead.material.depthTest = true;
+    bead.material.polygonOffset = true;
+    bead.material.polygonOffsetFactor = -2;
+    bead.material.polygonOffsetUnits = -2;
     g.add(bead);
   }
-  // Tiny faceted crystal drop pendant in front
-  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.01, 0), crystal);
-  drop.position.set(0, -0.068, 0.052);
+  // Tiny faceted crystal drop pendant in front of the collarbone
+  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.012, 0), crystal);
+  drop.position.set(0, -0.078, 0.07);
   drop.rotation.set(0.15, 0.4, Math.PI / 5);
-  drop.scale.set(0.85, 1.3, 0.85);
-  drop.renderOrder = 6;
-  const bail = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 6), pearl);
-  bail.position.set(0, -0.055, 0.046);
-  const link = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0014, 0.012, 6), crystal);
-  link.position.set(0, -0.06, 0.048);
+  drop.scale.set(0.85, 1.35, 0.85);
+  drop.renderOrder = 21;
+  const bail = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 8, 6), pearl);
+  bail.position.set(0, -0.062, 0.062);
+  bail.renderOrder = 21;
+  const link = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 0.014, 6), crystal);
+  link.position.set(0, -0.068, 0.065);
+  link.renderOrder = 21;
   g.add(bail, link, drop);
-  g.position.set(0, -0.022, 0.012);
+  g.position.set(0, -0.018, 0.02);
   return g;
 }
 
