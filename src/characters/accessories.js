@@ -291,16 +291,15 @@ function wings(color, finish) {
     if (side < 0) pane.scale.x = -1;
     pane.position.set(side * 0.11, -0.01, 0);
     wing.add(pane);
-    // Empirically, UpperChest/Chest +Z is the camera-away back for these VRM samples
-    // (scene root yaw=PI). Keep wings on that back plane with tiny side flare only.
-    wing.position.set(side * 0.03, 0.02, 0.32);
+    // UpperChest +Z = camera-away back. Keep panes snug so 3/4 views show no floating gap.
+    wing.position.set(side * 0.026, 0.015, 0.15);
     wing.rotation.y = side * -0.08;
     wing.rotation.z = side * -0.06;
-    wing.rotation.x = 0.15;
+    wing.rotation.x = 0.12;
     g.add(wing);
   }
-  // Shoulder-blade height on UpperChest
-  g.position.set(0, 0.02, 0.06);
+  // Shoulder-blade height — root pulled tight (~0.02m) to the upper back
+  g.position.set(0, 0.015, 0.02);
   g.scale.setScalar(0.92);
   return g;
 }
@@ -374,35 +373,76 @@ function pearlNecklace(color, finish) {
   return g;
 }
 
-/** Neatly sculpted silk bow with soft angled tails — outside the mid/lower back. */
+/** Soft satin bow loop — open torus so back view reads a classic ribbon oval. */
+function satinRibbonLoop(m, side = 1) {
+  // Larger major radius + thinner tube = visible open loop (not a solid pill)
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0075, 12, 36), m);
+  loop.rotation.y = Math.PI / 2;
+  loop.rotation.z = side * 0.42;
+  loop.rotation.x = side * 0.08;
+  loop.scale.set(1.35, 0.95, 1.05);
+  loop.position.set(side * 0.038, 0.01, 0.012);
+  return loop;
+}
+
+/** Gently curved tapered silk tail — wide ribbon face toward the back camera. */
+function satinRibbonTail(m, side = 1) {
+  const shape = new THREE.Shape();
+  // Wider ribbon strip that tapers and curves as it falls
+  shape.moveTo(-0.018, 0);
+  shape.lineTo(0.018, 0);
+  shape.quadraticCurveTo(0.02 * side, -0.04, 0.014 * side, -0.08);
+  shape.quadraticCurveTo(0.01 * side, -0.12, 0.004 * side, -0.145);
+  shape.quadraticCurveTo(-0.002 * side, -0.15, -0.01 * side, -0.13);
+  shape.quadraticCurveTo(-0.018, -0.07, -0.018, 0);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.0035,
+    bevelEnabled: true,
+    bevelThickness: 0.001,
+    bevelSize: 0.001,
+    bevelSegments: 1,
+    curveSegments: 12,
+  });
+  // Keep the wide face toward +Z (back camera)
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set(side * 0.01, -0.012, 0.008);
+  mesh.rotation.z = side * 0.28;
+  mesh.rotation.x = 0.15;
+  mesh.userData.bowTail = true;
+  mesh.userData.bowTailSide = side;
+  return mesh;
+}
+
+/** High-fashion anime dress bow — sculpted satin at the true back waist. */
 function backSilkBow(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-back-bow';
-  const m = mat(color, finish);
-  const mDark = mat(color.clone().multiplyScalar(0.82), finish);
-  const left = ribbonLoop(m, 1.55, 1.05, 0.65);
-  left.position.set(-0.04, 0.012, 0);
-  left.rotation.z = 0.35;
-  left.rotation.y = 0.12;
-  const right = ribbonLoop(m, 1.55, 1.05, 0.65);
-  right.position.set(0.04, 0.012, 0);
-  right.rotation.z = -0.35;
-  right.rotation.y = -0.12;
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), mDark);
-  knot.scale.set(1.2, 0.85, 1.0);
-  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.18, 0.008), m);
-  tailL.position.set(-0.034, -0.11, 0.01);
-  tailL.rotation.z = 0.32;
-  tailL.rotation.x = 0.1;
-  const tailR = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.2, 0.008), m);
-  tailR.position.set(0.04, -0.12, 0.01);
-  tailR.rotation.z = -0.26;
-  tailR.rotation.x = 0.08;
-  g.add(left, right, knot, tailL, tailR);
-  // Lower-back / waist on Chest — clear of fabric, readable in 180° Back view
-  g.position.set(0, -0.28, 0.3);
+  g.userData.bowSway = true;
+  const m = mat(color, finish === 'matte' ? 'silk' : finish, {});
+  m.roughness = Math.min(m.roughness ?? 0.4, 0.24);
+  m.metalness = Math.max(m.metalness ?? 0.06, 0.16);
+  if ('sheen' in m) {
+    m.sheen = 0.95;
+    m.sheenRoughness = 0.18;
+    m.sheenColor = color.clone().offsetHSL(0, 0, 0.2);
+  }
+  const mDark = mat(color.clone().multiplyScalar(0.68), 'silk');
+  mDark.roughness = 0.28;
+
+  const left = satinRibbonLoop(m, -1);
+  const right = satinRibbonLoop(m, 1);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 10), mDark);
+  knot.scale.set(1.55, 0.8, 1.15);
+  const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.01, 0.004, 8, 18), m);
+  wrap.rotation.x = Math.PI / 2;
+  wrap.scale.set(1.4, 1, 0.95);
+  const tailL = satinRibbonTail(m, -1);
+  const tailR = satinRibbonTail(m, 1);
+  g.add(left, right, knot, wrap, tailL, tailR);
+  // Spine is hip-low — lift to the dress sash / natural waist (tuned vs Back screenshot)
+  g.position.set(0, 0.15, 0.11);
   g.rotation.y = 0;
-  g.scale.setScalar(1.55);
+  g.scale.setScalar(1.3);
   return g;
 }
 
@@ -471,6 +511,105 @@ function earrings(color, finish) {
   return g;
 }
 
+/** Delicate slender double-ring halo with tiny star gems + soft bob. */
+function filigreeHalo(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-filigree-halo';
+  g.userData.haloBob = true;
+  const gold = mat(color, finish === 'matte' ? 'metallic' : finish, {
+    emissive: '#fff0c0',
+    emissiveIntensity: 0.28,
+  });
+  const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.0032, 10, 48), gold);
+  ringA.rotation.x = Math.PI / 2.15;
+  const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.0026, 10, 40), gold);
+  ringB.rotation.x = Math.PI / 2.05;
+  ringB.position.y = 0.012;
+  g.add(ringA, ringB);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.007, 0),
+      mat(color.clone().offsetHSL(0.05, 0.1, 0.15), 'metallic', {
+        emissive: '#fff8d0',
+        emissiveIntensity: 0.55,
+      }),
+    );
+    gem.position.set(Math.sin(a) * 0.078, 0.01 + Math.cos(a) * 0.004, Math.cos(a) * 0.078);
+    gem.userData.haloGem = true;
+    gem.userData.haloPhase = a;
+    g.add(gem);
+  }
+  g.position.set(0, 0.2, 0.01);
+  return g;
+}
+
+/** Sculpted plush ribbon ears on a slim headband + tiny bell. */
+function plushRibbonEars(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-plush-ears';
+  const band = new THREE.Mesh(
+    new THREE.TorusGeometry(0.088, 0.006, 8, 32, Math.PI * 1.2),
+    mat(color.clone().multiplyScalar(0.85), finish),
+  );
+  band.rotation.x = Math.PI / 2.15;
+  band.position.set(0, 0.12, 0.005);
+  g.add(band);
+  const outer = mat(color, finish);
+  const inner = mat(new THREE.Color('#f2c4bc'), 'silk');
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.085, 7), outer);
+    shell.rotation.x = -0.22;
+    const fluff = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.05, 6), inner);
+    fluff.position.set(0, -0.008, 0.01);
+    fluff.scale.set(0.9, 0.88, 0.72);
+    ear.add(shell, fluff);
+    // Sit clearly above the crown so hair doesn't bury them
+    ear.position.set(side * 0.078, 0.175, -0.015);
+    ear.rotation.z = side * -0.32;
+    ear.rotation.y = side * 0.12;
+    g.add(ear);
+  }
+  const bell = new THREE.Mesh(
+    new THREE.SphereGeometry(0.01, 10, 8),
+    mat(new THREE.Color('#e0c35a'), 'metallic', { emissive: '#fff0a0', emissiveIntensity: 0.35 }),
+  );
+  bell.position.set(0.025, 0.11, 0.055);
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 6, 6), mat(new THREE.Color('#c8a050'), 'metallic'));
+  clapper.position.set(0.025, 0.096, 0.055);
+  g.add(bell, clapper);
+  return g;
+}
+
+/** Tiny glowing crystal star-lantern orbiting/bobbing beside the shoulder. */
+function starlightLantern(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-star-lantern';
+  g.userData.lanternBob = true;
+  const frame = mat(color, finish === 'matte' ? 'metallic' : finish, {
+    emissive: '#fff0c0',
+    emissiveIntensity: 0.45,
+  });
+  const glow = mat(new THREE.Color('#fff8e0'), 'silk', {
+    transparent: true,
+    opacity: 0.55,
+    emissive: '#ffe8a0',
+    emissiveIntensity: 0.7,
+  });
+  const cage = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), frame);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), glow);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0025, 8, 20), frame);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.02;
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.0018, 6, 12, Math.PI), frame);
+  hook.position.y = 0.032;
+  g.add(cage, core, ring, hook);
+  // Shoulder-side orbit rest pose (animated in updateAccessoryMotion)
+  g.position.set(0.22, 0.05, 0.08);
+  return g;
+}
+
 /** @type {AccessoryDef[]} */
 export const ACCESSORY_DEFS = [
   { id: 'acc-none', name: 'None', bone: BONE.Head, build: () => new THREE.Group() },
@@ -480,15 +619,18 @@ export const ACCESSORY_DEFS = [
   { id: 'acc-glasses', name: 'Round Glasses', bone: BONE.Head, build: glasses },
   { id: 'acc-choker', name: 'Gem Choker', bone: BONE.Neck, build: choker },
   { id: 'acc-halo', name: 'Floating Halo', bone: BONE.Head, build: halo },
+  { id: 'acc-filigree-halo', name: 'Celestial Filigree Halo', bone: BONE.Head, build: filigreeHalo },
+  { id: 'acc-plush-ears', name: 'Plush Ribbon Ears', bone: BONE.Head, build: plushRibbonEars },
   { id: 'acc-wings', name: 'Fairy Wings', bone: BONE.UpperChest, build: wings },
   { id: 'acc-wand', name: 'Star Wand', bone: BONE.RightHand, build: wand },
   { id: 'acc-capelet', name: 'Capelet', bone: BONE.Chest, build: capelet },
   { id: 'acc-pearl-necklace', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
-  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.Chest, build: backSilkBow },
+  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.Spine, build: backSilkBow },
   { id: 'acc-orbit-stars', name: 'Orbiting Star Charms', bone: BONE.UpperChest, build: orbitStars },
+  { id: 'acc-star-lantern', name: 'Starlight Lantern Familiar', bone: BONE.UpperChest, build: starlightLantern },
   // Legacy aliases (migrate UFO shawl/sash → new luxury pieces)
   { id: 'acc-shawl', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
-  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.Chest, build: backSilkBow },
+  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.Spine, build: backSilkBow },
   { id: 'acc-scarf', name: 'Scarf', bone: BONE.Neck, build: scarf },
   { id: 'acc-earrings', name: 'Drop Earrings', bone: BONE.Head, build: earrings },
 ];
@@ -523,6 +665,33 @@ export function updateAccessoryMotion(vrm, dt, time) {
         );
         child.rotation.y += dt * 2;
         child.rotation.x += dt * 1.2;
+      }
+    }
+    if (obj.userData?.haloBob) {
+      obj.position.y = 0.2 + Math.sin(time * 1.6) * 0.012;
+      for (const child of obj.children) {
+        if (!child.userData?.haloGem) continue;
+        const phase = (child.userData.haloPhase ?? 0) + time * 0.8;
+        child.position.y = 0.01 + Math.sin(phase) * 0.006;
+        child.rotation.y += dt * 1.5;
+      }
+    }
+    if (obj.userData?.lanternBob) {
+      const phase = time * 1.35;
+      obj.position.set(
+        0.2 + Math.cos(phase * 0.7) * 0.04,
+        0.04 + Math.sin(phase) * 0.035,
+        0.06 + Math.sin(phase * 0.55) * 0.03,
+      );
+      obj.rotation.y += dt * 0.8;
+      obj.rotation.z = Math.sin(phase * 1.2) * 0.12;
+    }
+    if (obj.userData?.bowSway) {
+      for (const child of obj.children) {
+        if (!child.userData?.bowTail) continue;
+        const side = child.userData.bowTailSide ?? 1;
+        child.rotation.z = side * (0.18 + Math.sin(time * 1.8 + side) * 0.04);
+        child.rotation.x = 0.08 + Math.sin(time * 1.4) * 0.03;
       }
     }
   });
@@ -621,7 +790,7 @@ export function applyAccessories(vrm, slotsOrId, hex = '#c45c5c', finish = 'silk
           ? 'face'
           : def?.id === 'acc-wings' || def?.id === 'acc-capelet'
             ? 'back'
-            : def?.id === 'acc-orbit-stars'
+            : def?.id === 'acc-orbit-stars' || def?.id === 'acc-star-lantern'
               ? 'shoulders'
               : def?.id === 'acc-back-bow' || def?.id === 'acc-sash'
                 ? 'hips'

@@ -24,6 +24,7 @@ import { starterOutfit, getItem } from '../core/wardrobe-catalog.js';
 import { createSpring1D, impulse1D, stepSpring1D } from '../core/springs.js';
 import { applyLookdev, collectInteractables, refineZone, LOOKDEV } from './lookdev.js';
 import { applyAccessories, updateAccessoryMotion } from './accessories.js';
+import { buildCheekAccent, normalizeCheekAccent } from '../core/cheek-accents.js';
 import { createWindState, stepWind, windForce, triggerWindGust, setWindStrength } from '../core/wind.js';
 import { primaryAccessoryId } from '../core/wardrobe-catalog.js';
 import {
@@ -107,6 +108,7 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     lookTarget,
     interactables: collectInteractables(vrm),
     outfit,
+    cheekAccentRoot: null,
     expression: createExpressionState('neutral'),
     mood: createMoodState(opts.mood ?? 50),
     poseBlend: createPoseBlend(opts.pose ?? 'relaxed'),
@@ -160,6 +162,8 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     character.expression.defaultExpression = 'relaxed';
   }
 
+  applyCheekAccent(character);
+
   return character;
 }
 
@@ -195,7 +199,43 @@ export function setCharacterOutfit(character, outfit) {
     outfit.colors?.accessory ?? '#c45c5c',
     outfit.finishes?.accessory ?? getItem(accId)?.defaultFinish ?? 'silk',
   );
+  applyCheekAccent(character);
   character.interactables = collectInteractables(character.vrm);
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ */
+function clearCheekAccent(character) {
+  if (character.cheekAccentRoot?.parent) character.cheekAccentRoot.parent.remove(character.cheekAccentRoot);
+  character.cheekAccentRoot = null;
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ */
+function applyCheekAccent(character) {
+  clearCheekAccent(character);
+  const id = normalizeCheekAccent(character.outfit?.cheekAccent);
+  if (id === 'none') return;
+  const head = character.vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.Head);
+  if (!head) return;
+  const color = character.outfit?.colors?.accessory ?? '#c87858';
+  const group = buildCheekAccent(id, color);
+  head.add(group);
+  character.cheekAccentRoot = group;
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {string} accentId
+ */
+export function setCharacterCheekAccent(character, accentId) {
+  character.outfit = {
+    ...character.outfit,
+    cheekAccent: normalizeCheekAccent(accentId),
+  };
+  applyCheekAccent(character);
 }
 
 /**
@@ -343,17 +383,20 @@ export function updateCharacter(character, dt, ctx = {}) {
 
   applyVrmExpressions(character, blink);
 
-  // Firefly tease: eyes / head / torso lean toward floating orb
+  // Firefly / soap-bubble tease: eyes / head / torso lean toward floating orb
+  // Prefer firefly if both present; else bubble; else pointer.
   const fireflyPos = ctx.fireflyWorldPos;
-  if (fireflyPos && character.lookTarget) {
-    character.lookTarget.position.lerp(fireflyPos, 0.35);
-    character.fireflyTrack = fireflyPos;
-    if (ctx.fireflyNearFace) {
+  const bubblePos = ctx.bubbleWorldPos;
+  const trackPos = fireflyPos || bubblePos;
+  if (trackPos && character.lookTarget) {
+    character.lookTarget.position.lerp(trackPos, 0.35);
+    character.fireflyTrack = trackPos;
+    if (fireflyPos && ctx.fireflyNearFace) {
       character.fireflyNearUntil = now + 0.85;
       character.blushBoost = Math.min(1, character.blushBoost + dt * 1.2);
       character.expression = triggerExpression(character.expression, 'flustered', now, 0.9);
       character.wind = triggerWindGust(character.wind, 0.25);
-    } else if (now < character.fireflyNearUntil) {
+    } else if (fireflyPos && now < character.fireflyNearUntil) {
       character.expression = triggerExpression(character.expression, 'amused', now, 0.6);
     }
   } else if (ctx.pointerNDC && character.lookTarget) {

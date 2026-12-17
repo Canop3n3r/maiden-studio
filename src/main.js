@@ -4,6 +4,8 @@ import { createStudio } from './studio/scene.js';
 import { createStudioAudio } from './studio/audio.js';
 import { createFxLayer, createGrabGizmos } from './studio/fx.js';
 import { createFireflyToy } from './studio/firefly.js';
+import { createSoapBubbles } from './studio/soap-bubbles.js';
+import { createCursorSpotlight } from './studio/cursor-spotlight.js';
 import {
   stageLayoutFor,
   pedestalScaleFor,
@@ -21,6 +23,7 @@ import {
   setCharacterPose,
   setCharacterExpression,
   setCharacterBlush,
+  setCharacterCheekAccent,
   setCharacterHoldPose,
   setCharacterWind,
   setCharacterFrozen,
@@ -34,6 +37,11 @@ import {
   mirrorCharacterPose,
   pokeCharacter,
 } from './characters/character.js';
+import {
+  nextStrikeIndex,
+  strikePoseFor,
+  strikeSoloAt,
+} from './core/strike-pose.js';
 import { loadAllCast } from './characters/vrm-loader.js';
 import { createControls } from './interaction/controls.js';
 import { createHUD } from './ui/hud.js';
@@ -72,6 +80,8 @@ const audio = createStudioAudio();
 const fx = createFxLayer(studio.scene);
 const gizmos = createGrabGizmos(studio.scene);
 const firefly = createFireflyToy(studio.scene);
+const soapBubbles = createSoapBubbles(studio.scene);
+const cursorSpotlight = createCursorSpotlight(studio.scene);
 const persistence = createPersistence(window.localStorage);
 const savedLooks = createSavedLooksStore(window.localStorage);
 const saveData = persistence.load();
@@ -84,6 +94,9 @@ let activeEmote = null;
 let holdPose = false;
 let windStrength = typeof saveData.wind === 'number' ? saveData.wind : 0.15;
 let fireflyOn = false;
+let bubblesOn = false;
+let spotlightOn = false;
+let strikeIndex = 0;
 let lowG = Boolean(saveData.lowG);
 let frozen = false;
 /** @type {'solo'|'trio'} */
@@ -150,15 +163,70 @@ function runActionOnCharacter(charId, kind, now) {
     c.blushBoost = Math.min(1, c.blushBoost + 0.25);
     c.lookTarget.position.y += 0.35;
     burstNearHead(c, studio.backdropId === 'starlight' ? '#d0e4ff' : '#ffc0d8');
+  } else if (kind === 'strike') {
+    // Handled in runQuickAction for coordinated trio roles
   } else if (kind.startsWith('emote:')) {
     playCharacterEmote(c, kind.slice(6));
   }
+}
+
+/**
+ * Strike a Pose — solo cycle or coordinated Center Star + Flank Poses in trio.
+ */
+function runStrikePose() {
+  const now = performance.now() / 1000;
+  strikeIndex = nextStrikeIndex(strikeIndex);
+  const idx = strikeIndex - 1;
+
+  if (stageMode === 'trio') {
+    const roles = {
+      [activeId]: 'center',
+    };
+    const flanks = CHARACTER_IDS.filter((id) => id !== activeId);
+    if (flanks[0]) roles[flanks[0]] = 'left';
+    if (flanks[1]) roles[flanks[1]] = 'right';
+
+    for (const id of CHARACTER_IDS) {
+      const role = roles[id] ?? 'center';
+      const beat = strikePoseFor(role, idx);
+      const delay = (actionStagger(activeId)[id] ?? 0) * 1000;
+      const apply = () => {
+        const c = characters[id];
+        if (!c) return;
+        setCharacterPose(c, beat.pose, performance.now() / 1000);
+        setCharacterExpression(c, beat.expression, performance.now() / 1000);
+        resetSpringBones(c);
+        burstNearHead(c, '#ffe8c8');
+        if (id === activeId) activePose = beat.pose;
+      };
+      if (delay <= 0) apply();
+      else setTimeout(apply, delay);
+    }
+  } else {
+    const beat = strikeSoloAt(idx);
+    const c = characters[activeId];
+    setCharacterPose(c, beat.pose, now);
+    setCharacterExpression(c, beat.expression, now);
+    resetSpringBones(c);
+    activePose = beat.pose;
+    burstNearHead(c, '#ffe8c8');
+  }
+
+  audio.play('sparkle');
+  fx.startPetalShower(1.6, studio.backdropId === 'starlight' ? 'stars' : 'petals');
 }
 
 function runQuickAction(kind) {
   const now = performance.now() / 1000;
   const targets = stageMode === 'trio' ? [...CHARACTER_IDS] : [activeId];
   const delays = stageMode === 'trio' ? actionStagger(activeId) : { [activeId]: 0 };
+
+  if (kind === 'strike') {
+    runStrikePose();
+    hud?.setMood(characters[activeId].mood.value);
+    hud?.refresh();
+    return;
+  }
 
   if (kind === 'petals') {
     const kindPetals = studio.backdropId === 'starlight' ? 'stars' : 'petals';
@@ -310,6 +378,11 @@ async function boot() {
   if (typeof saveData.keyLightAngle === 'number') studio.setKeyLightAngle(saveData.keyLightAngle);
   if (typeof saveData.rimGlow === 'number') studio.setRimGlow(saveData.rimGlow);
 
+  soapBubbles.setOnPop((point) => {
+    fx.burstAt(point, '#e8f8ff', 18);
+    audio.play('sparkle');
+  });
+
   controls = createControls({
     canvas,
     camera: studio.camera,
@@ -318,6 +391,13 @@ async function boot() {
     getStageMode: () => stageMode,
     onSelectCharacter: (id) => selectCharacter(id),
     getGizmoInteractables: () => gizmos.getInteractables(),
+    onPointerDownConsume: (raycaster) => {
+      if (!bubblesOn) return false;
+      const hit = soapBubbles.hitTest(raycaster);
+      if (!hit) return false;
+      soapBubbles.popAt(hit.point);
+      return true;
+    },
     onMoodChange: () => {
       hud?.setMood(characters[activeId].mood.value);
       syncSaveCharacter();
@@ -359,6 +439,8 @@ async function boot() {
     getKeyLightAngle: () => studio.keyLightAngle,
     getRimGlow: () => studio.rimGlow,
     getFirefly: () => fireflyOn,
+    getBubbles: () => bubblesOn,
+    getSpotlight: () => spotlightOn,
     getLowG: () => lowG,
     getFrozen: () => frozen,
     getEmote: () => activeEmote,
@@ -423,6 +505,12 @@ async function boot() {
       syncSaveCharacter();
       hud?.refresh();
     },
+    setCheekAccent: (accentId) => {
+      setCharacterCheekAccent(characters[activeId], accentId);
+      pushLook(lookHistory, characters[activeId].outfit);
+      syncSaveCharacter();
+      hud?.refresh();
+    },
     setHairSheen: (v) => {
       commitLook({ ...characters[activeId].outfit, hairSheen: v });
     },
@@ -479,6 +567,14 @@ async function boot() {
     setFirefly: (on) => {
       fireflyOn = Boolean(on);
       firefly.setEnabled(fireflyOn);
+    },
+    setBubbles: (on) => {
+      bubblesOn = Boolean(on);
+      soapBubbles.setEnabled(bubblesOn);
+    },
+    setSpotlight: (on) => {
+      spotlightOn = Boolean(on);
+      cursorSpotlight.setEnabled(spotlightOn);
     },
     setLowG: (on) => {
       lowG = Boolean(on);
@@ -603,6 +699,10 @@ async function boot() {
       if (!pointerOn) firefly.setPointerActive?.(false);
     }
     const fly = firefly.update(dt, character.group, character.vrm);
+    soapBubbles.update(dt, character.group);
+    cursorSpotlight.update(spotlightOn ? controls?.pointerNDC : null, studio.camera);
+    const bubbleTrack =
+      bubblesOn && !fireflyOn ? soapBubbles.getNearbyWorldPos(character.group) : null;
 
     for (const id of updateIds) {
       const c = characters[id];
@@ -612,6 +712,7 @@ async function boot() {
         camera: studio.camera,
         fireflyWorldPos: fireflyOn && id === activeId ? fly.worldPos : null,
         fireflyNearFace: fireflyOn && id === activeId && fly.nearFace,
+        bubbleWorldPos: bubbleTrack && id === activeId ? bubbleTrack : null,
       });
       if (c._emoteSparkle) {
         c._emoteSparkle = false;
@@ -794,6 +895,21 @@ async function boot() {
       firefly.setEnabled(fireflyOn);
       hud?.refresh();
     },
+    setBubbles: (on) => {
+      bubblesOn = Boolean(on);
+      soapBubbles.setEnabled(bubblesOn);
+      hud?.refresh();
+    },
+    setSpotlight: (on) => {
+      spotlightOn = Boolean(on);
+      cursorSpotlight.setEnabled(spotlightOn);
+      hud?.refresh();
+    },
+    setCheekAccent: (accentId) => {
+      setCharacterCheekAccent(characters[activeId], accentId);
+      hud?.refresh();
+    },
+    strikePose: () => runQuickAction('strike'),
     setLowG: (on) => {
       lowG = Boolean(on);
       for (const id of CHARACTER_IDS) setCharacterLowG(characters[id], lowG);
@@ -826,6 +942,8 @@ async function boot() {
     petalShower: () => runQuickAction('petals'),
     setDrawerLift: (v, snap = false) => controls?.setDrawerLift?.(v, snap),
     getFirefly: () => fireflyOn,
+    getBubbles: () => bubblesOn,
+    getSpotlight: () => spotlightOn,
     getLowG: () => lowG,
     getFrozen: () => frozen,
     getKeyLightAngle: () => studio.keyLightAngle,

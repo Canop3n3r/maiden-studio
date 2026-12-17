@@ -23,6 +23,8 @@ export function createControls({
   onModeChange,
   onSelectCharacter,
   getStageMode,
+  /** Optional: return true to consume the pointer (e.g. soap-bubble pop). */
+  onPointerDownConsume,
 }) {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -216,6 +218,13 @@ export function createControls({
 
     if (mode === 'orbit') {
       dragKind = 'orbit';
+      return;
+    }
+
+    raycaster.setFromCamera(pointer, camera);
+    if (onPointerDownConsume?.(raycaster)) {
+      dragging = false;
+      dragKind = null;
       return;
     }
 

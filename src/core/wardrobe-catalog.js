@@ -2,6 +2,8 @@
  * Wardrobe catalog, presets & validation (pure data).
  */
 
+import { normalizeCheekAccent } from './cheek-accents.js';
+
 export const CATEGORIES = Object.freeze([
   'hair',
   'top',
@@ -27,7 +29,15 @@ export const ACCESSORY_SLOTS = Object.freeze([
   {
     id: 'head',
     label: 'Head',
-    items: Object.freeze(['acc-none', 'acc-bow', 'acc-circlet', 'acc-cat-ears', 'acc-halo']),
+    items: Object.freeze([
+      'acc-none',
+      'acc-bow',
+      'acc-circlet',
+      'acc-cat-ears',
+      'acc-plush-ears',
+      'acc-halo',
+      'acc-filigree-halo',
+    ]),
   },
   {
     id: 'face',
@@ -42,7 +52,7 @@ export const ACCESSORY_SLOTS = Object.freeze([
   {
     id: 'shoulders',
     label: 'Aura / Orbit',
-    items: Object.freeze(['acc-none', 'acc-orbit-stars']),
+    items: Object.freeze(['acc-none', 'acc-orbit-stars', 'acc-star-lantern']),
   },
   {
     id: 'hips',
@@ -241,6 +251,29 @@ export const WARDROBE_ITEMS = Object.freeze([
   {
     id: 'acc-orbit-stars',
     name: 'Orbiting Star Charms',
+    category: 'accessory',
+    tags: ['fantasy'],
+    defaultColor: '#ffe8a0',
+    defaultFinish: 'metallic',
+  },
+  {
+    id: 'acc-filigree-halo',
+    name: 'Celestial Filigree Halo',
+    category: 'accessory',
+    tags: ['fantasy'],
+    defaultColor: '#e0c35a',
+    defaultFinish: 'metallic',
+  },
+  {
+    id: 'acc-plush-ears',
+    name: 'Plush Ribbon Ears',
+    category: 'accessory',
+    defaultColor: '#c45c7a',
+    defaultFinish: 'silk',
+  },
+  {
+    id: 'acc-star-lantern',
+    name: 'Starlight Lantern Familiar',
     category: 'accessory',
     tags: ['fantasy'],
     defaultColor: '#ffe8a0',
@@ -561,6 +594,7 @@ export function presetsForCharacter(characterId) {
  *   blush?: number,
  *   hairSheen?: number,
  *   fabricShimmer?: boolean,
+ *   cheekAccent?: string,
  * }} Outfit
  */
 
@@ -582,6 +616,7 @@ export function defaultOutfit() {
     hairSheen: 0.45,
     fabricShimmer: false,
     eyeSparkle: 0.35,
+    cheekAccent: 'none',
   };
 }
 
@@ -639,6 +674,7 @@ export function validateOutfit(outfit) {
       typeof outfit?.eyeSparkle === 'number'
         ? Math.min(1, Math.max(0, outfit.eyeSparkle))
         : base.eyeSparkle,
+    cheekAccent: normalizeCheekAccent(outfit?.cheekAccent),
   };
 
   // Migrate legacy single accessory → multi-slot when slots are all empty
