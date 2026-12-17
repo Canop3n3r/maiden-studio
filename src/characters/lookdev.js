@@ -138,9 +138,25 @@ export function applyLookdev(vrm, characterId, outfit = null, opts = {}) {
 
   vrm.scene.traverse((obj) => {
     if (!obj.isMesh && !obj.isSkinnedMesh) return;
+    // Skip accessory meshes — they manage their own depth/transparency
+    if (obj.userData?.isAccessoryRoot || obj.parent?.userData?.isAccessoryRoot) return;
+    let p = obj.parent;
+    while (p) {
+      if (p.userData?.isAccessoryRoot) return;
+      p = p.parent;
+    }
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const mat of mats) {
       if (!mat?.color) continue;
+      // Ensure body/cloth write depth so translucent accessories (wings) stay behind
+      if (mat.depthWrite === false && mat.opacity >= 0.98 && !mat.transparent) {
+        mat.depthWrite = true;
+      } else if (mat.transparent && (mat.opacity ?? 1) > 0.85) {
+        mat.depthWrite = true;
+        mat.depthTest = true;
+      } else {
+        mat.depthTest = true;
+      }
       if (!mat.userData._lookdevBase) {
         mat.userData._lookdevBase = {
           color: mat.color.clone(),
