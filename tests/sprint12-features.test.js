@@ -91,10 +91,14 @@ describe('sprint 12 accessories', () => {
     const mesh = def.build(new THREE.Color('#c45c7a'), 'silk');
     expect(mesh.position.x).toBeGreaterThan(0.05);
     let parts = 0;
+    let spheres = 0;
     mesh.traverse((obj) => {
-      if (obj.isMesh) parts += 1;
+      if (!obj.isMesh) return;
+      parts += 1;
+      if (obj.geometry?.type === 'SphereGeometry') spheres += 1;
     });
     expect(parts).toBeGreaterThanOrEqual(5);
+    expect(spheres).toBeGreaterThanOrEqual(3);
   });
 
   it('lists new accessories in wardrobe slots', () => {
