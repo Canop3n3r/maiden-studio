@@ -1,0 +1,23 @@
+{
+  "name": "maiden-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Maiden Studio — stylized 3D character dress-up and tactile physics toy",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1",
+    "playwright": "^1.49.1",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8"
+  }
+}

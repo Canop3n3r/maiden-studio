@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#1a1520" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="Maiden Studio — dress up and play with stylized 3D characters" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Outfit:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <title>Maiden Studio</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="stage"></canvas>
+      <div id="hud" class="hud">
+        <header class="top-bar">
+          <h1 class="brand">Maiden Studio</h1>
+          <div class="top-actions">
+            <div class="mode-toggle" role="group" aria-label="Interaction mode">
+              <button type="button" data-mode="interact" class="mode-btn active" title="Poke &amp; Pull">
+                Touch
+              </button>
+              <button type="button" data-mode="orbit" class="mode-btn" title="Orbit camera">Orbit</button>
+              <button type="button" data-mode="move" class="mode-btn" title="Move &amp; Spin">Move</button>
+            </div>
+            <button type="button" id="btn-hide-hud" class="icon-btn" title="Hide HUD" aria-label="Hide HUD">
+              ◻
+            </button>
+          </div>
+        </header>
+
+        <aside id="panel" class="panel">
+          <nav class="tabs" role="tablist">
+            <button type="button" class="tab active" data-tab="characters">Cast</button>
+            <button type="button" class="tab" data-tab="wardrobe">Look</button>
+            <button type="button" class="tab" data-tab="poses">Pose</button>
+            <button type="button" class="tab" data-tab="studio">Studio</button>
+          </nav>
+
+          <div class="tab-panels">
+            <section id="tab-characters" class="tab-panel active" role="tabpanel">
+              <div id="character-list" class="chip-grid"></div>
+              <div class="mood-row">
+                <span class="mood-label">Mood</span>
+                <div class="mood-bar" aria-hidden="true"><div id="mood-fill" class="mood-fill"></div></div>
+              </div>
+            </section>
+
+            <section id="tab-wardrobe" class="tab-panel" role="tabpanel">
+              <div id="wardrobe-categories" class="category-tabs"></div>
+              <div id="wardrobe-items" class="chip-grid"></div>
+              <div id="color-swatches" class="swatch-row"></div>
+              <div id="finish-swatches" class="swatch-row finishes"></div>
+              <div class="wardrobe-actions">
+                <button type="button" id="btn-surprise" class="action-btn">Surprise</button>
+                <button type="button" id="btn-save" class="action-btn primary">Save Look</button>
+              </div>
+            </section>
+
+            <section id="tab-poses" class="tab-panel" role="tabpanel">
+              <div id="pose-list" class="chip-grid"></div>
+            </section>
+
+            <section id="tab-studio" class="tab-panel" role="tabpanel">
+              <div id="backdrop-list" class="chip-grid"></div>
+            </section>
+          </div>
+        </aside>
+
+        <button type="button" id="btn-drawer" class="drawer-handle" aria-label="Toggle panel">▴</button>
+      </div>
+
+      <button type="button" id="btn-show-hud" class="show-hud hidden" aria-label="Show HUD">☰</button>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
