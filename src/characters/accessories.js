@@ -347,43 +347,50 @@ function pearlNecklace(color, finish) {
   });
   crystal.roughness = 0.18;
   crystal.metalness = 0.55;
-  // Snug collarbone curve — individual gleaming pearl beads sit OUTSIDE the collar mesh
+  // Snug collarbone curve — individual gleaming pearl beads (face-forward +Z)
+  // Mounted slightly proud of the VRM collar so they stay readable
   const n = 16;
-  const r = 0.055;
+  const r = 0.06;
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
-    const a = -0.95 + t * 1.9;
+    const a = -1.0 + t * 2.0;
     const mid = i === Math.floor(n / 2);
+    const beadMat = pearl.clone();
+    beadMat.emissiveIntensity = 0.35;
+    beadMat.depthWrite = false;
+    beadMat.polygonOffset = true;
+    beadMat.polygonOffsetFactor = -4;
+    beadMat.polygonOffsetUnits = -4;
     const bead = new THREE.Mesh(
-      new THREE.SphereGeometry(mid ? 0.008 : 0.0065, 12, 10),
-      pearl,
+      new THREE.SphereGeometry(mid ? 0.0095 : 0.0075, 12, 10),
+      beadMat,
     );
+    // VRM Neck local -Z faces the camera after scene.y = π (empiric for collar jewelry)
     bead.position.set(
       Math.sin(a) * r,
-      -0.05 + Math.cos(a) * 0.01,
-      0.055 + Math.cos(a) * 0.012,
+      -0.012 + Math.cos(a) * 0.01,
+      -(0.048 + Math.cos(a) * 0.008),
     );
-    bead.renderOrder = 20;
-    bead.material.depthTest = true;
-    bead.material.polygonOffset = true;
-    bead.material.polygonOffsetFactor = -2;
-    bead.material.polygonOffsetUnits = -2;
+    bead.renderOrder = 30;
     g.add(bead);
   }
-  // Tiny faceted crystal drop pendant in front of the collarbone
-  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.012, 0), crystal);
-  drop.position.set(0, -0.078, 0.07);
-  drop.rotation.set(0.15, 0.4, Math.PI / 5);
+  // Faceted crystal drop pendant just below the strand
+  const dropMat = crystal.clone();
+  dropMat.depthWrite = false;
+  dropMat.emissiveIntensity = 0.7;
+  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.012, 0), dropMat);
+  drop.position.set(0, -0.042, -0.058);
+  drop.rotation.set(0.2, 0.5, Math.PI / 5);
   drop.scale.set(0.85, 1.35, 0.85);
-  drop.renderOrder = 21;
-  const bail = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 8, 6), pearl);
-  bail.position.set(0, -0.062, 0.062);
-  bail.renderOrder = 21;
-  const link = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 0.014, 6), crystal);
-  link.position.set(0, -0.068, 0.065);
-  link.renderOrder = 21;
+  drop.renderOrder = 31;
+  const bail = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 8, 6), pearl.clone());
+  bail.position.set(0, -0.028, -0.054);
+  bail.renderOrder = 31;
+  const link = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 0.012, 6), dropMat);
+  link.position.set(0, -0.034, -0.055);
+  link.renderOrder = 31;
   g.add(bail, link, drop);
-  g.position.set(0, -0.018, 0.02);
+  g.position.set(0, 0.02, -0.02);
   return g;
 }
 
