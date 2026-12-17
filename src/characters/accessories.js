@@ -148,18 +148,18 @@ function glasses(color, finish) {
   // Camera-facing face plane is local -Z after VRM π flip
   for (const side of [-1, 1]) {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0032, 8, 28), m);
-    rim.position.set(side * 0.034, 0.012, -0.1);
+    rim.position.set(side * 0.034, 0.055, -0.1);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.023, 24), lensMat);
-    lens.position.set(side * 0.034, 0.012, -0.101);
+    lens.position.set(side * 0.034, 0.055, -0.101);
     lens.rotation.y = Math.PI;
     g.add(rim, lens);
   }
   const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.016, 8), m);
   bridge.rotation.z = Math.PI / 2;
-  bridge.position.set(0, 0.014, -0.1);
+  bridge.position.set(0, 0.057, -0.1);
   for (const side of [-1, 1]) {
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.0035, 0.0035), m);
-    arm.position.set(side * 0.062, 0.012, -0.065);
+    arm.position.set(side * 0.062, 0.055, -0.065);
     arm.rotation.y = side * 0.65;
     g.add(arm);
   }
@@ -186,8 +186,9 @@ function wireFrameGlasses(color, finish) {
   });
   // Empirically: Head +Z sits on the BACK of the skull after VRM π flip.
   // Camera-facing face plane is local -Z (same as pearl necklace on Neck).
-  const eyeY = 0.008;
-  const eyeZ = -0.115;
+  // Raise to eye / nose-bridge height (0.008 sat on the mouth/chin).
+  const eyeY = 0.058;
+  const eyeZ = -0.112;
   const eyeSep = 0.036;
   const rimR = 0.027;
   for (const side of [-1, 1]) {
@@ -215,8 +216,8 @@ function wireFrameGlasses(color, finish) {
   }
   g.add(bridge, nosePad);
   // Sit cleanly on the nose bridge for Face/Upper close-ups
-  g.position.set(0, -0.008, 0);
-  g.scale.setScalar(1.08);
+  g.position.set(0, 0.002, 0);
+  g.scale.setScalar(1.05);
   return g;
 }
 
@@ -259,9 +260,9 @@ function sideSilkRibbon(color, finish) {
 
   g.add(left, right, knot, wrap, tailL, tipL, tailR, tipR);
   // Temple / side-of-head — slight -Z toward camera so it isn't buried in hair
-  g.position.set(0.09, 0.128, -0.018);
-  g.rotation.set(0.08, -0.25, 0.18);
-  g.scale.setScalar(1.08);
+  g.position.set(0.092, 0.135, -0.022);
+  g.rotation.set(0.06, -0.28, 0.16);
+  g.scale.setScalar(1.1);
   return g;
 }
 
