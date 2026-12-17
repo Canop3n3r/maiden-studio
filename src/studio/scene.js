@@ -354,7 +354,7 @@ function buildSakuraCourtyard() {
   petalGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const petals = new THREE.Points(
     petalGeo,
-    softPointsMaterial(makePetalTexture(64), { color: '#ffd0e0', size: 0.09, opacity: 0.88 }),
+    softPointsMaterial(makePetalTexture(64), { color: '#ffd0e0', size: 0.14, opacity: 0.92 }),
   );
   petals.userData.sakuraPetals = true;
   g.add(sky, petals);

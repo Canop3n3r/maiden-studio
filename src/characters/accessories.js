@@ -349,33 +349,35 @@ function pearlNecklace(color, finish) {
   crystal.metalness = 0.55;
   // Snug collarbone curve — individual gleaming pearl beads (no torus ring)
   const n = 16;
-  const r = 0.042;
+  const r = 0.048;
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
-    const a = -0.85 + t * 1.7;
+    const a = -0.9 + t * 1.8;
     const mid = i === Math.floor(n / 2);
     const bead = new THREE.Mesh(
-      new THREE.SphereGeometry(mid ? 0.0052 : 0.0042, 12, 10),
+      new THREE.SphereGeometry(mid ? 0.007 : 0.0058, 12, 10),
       pearl,
     );
     bead.position.set(
       Math.sin(a) * r,
-      -0.038 + Math.cos(a) * 0.007,
-      0.028 + Math.cos(a) * 0.014,
+      -0.042 + Math.cos(a) * 0.008,
+      0.036 + Math.cos(a) * 0.016,
     );
+    bead.renderOrder = 5;
     g.add(bead);
   }
   // Tiny faceted crystal drop pendant in front
-  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.0075, 0), crystal);
-  drop.position.set(0, -0.058, 0.044);
+  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.01, 0), crystal);
+  drop.position.set(0, -0.068, 0.052);
   drop.rotation.set(0.15, 0.4, Math.PI / 5);
-  drop.scale.set(0.85, 1.25, 0.85);
-  const bail = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 8, 6), pearl);
-  bail.position.set(0, -0.048, 0.04);
-  const link = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.01, 6), crystal);
-  link.position.set(0, -0.052, 0.042);
+  drop.scale.set(0.85, 1.3, 0.85);
+  drop.renderOrder = 6;
+  const bail = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 6), pearl);
+  bail.position.set(0, -0.055, 0.046);
+  const link = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0014, 0.012, 6), crystal);
+  link.position.set(0, -0.06, 0.048);
   g.add(bail, link, drop);
-  g.position.set(0, -0.028, 0.008);
+  g.position.set(0, -0.022, 0.012);
   return g;
 }
 
@@ -568,24 +570,24 @@ function plushRibbonEars(color, finish) {
   for (const side of [-1, 1]) {
     const ear = new THREE.Group();
     // Flattened teardrop shell (not a rigid cone)
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), outer);
-    shell.scale.set(0.72, 1.35, 0.42);
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), outer);
+    shell.scale.set(0.78, 1.45, 0.38);
     shell.rotation.x = -0.35;
     // Recessed soft-pink inner ear
-    const fluff = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), inner);
-    fluff.scale.set(0.55, 1.05, 0.28);
-    fluff.position.set(0, -0.004, 0.012);
+    const fluff = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), inner);
+    fluff.scale.set(0.58, 1.1, 0.26);
+    fluff.position.set(0, -0.004, 0.014);
     fluff.rotation.x = -0.28;
     // Tiny ribbon at ear base
     const ribbon = new THREE.Mesh(
-      new THREE.BoxGeometry(0.018, 0.01, 0.006),
+      new THREE.BoxGeometry(0.022, 0.012, 0.007),
       mat(color.clone().offsetHSL(0.02, 0.1, 0.08), 'silk'),
     );
-    ribbon.position.set(0, -0.032, 0.01);
+    ribbon.position.set(0, -0.038, 0.012);
     ear.add(shell, fluff, ribbon);
-    ear.position.set(side * 0.074, 0.168, -0.012);
-    ear.rotation.z = side * -0.38;
-    ear.rotation.y = side * 0.22;
+    ear.position.set(side * 0.078, 0.178, -0.01);
+    ear.rotation.z = side * -0.4;
+    ear.rotation.y = side * 0.24;
     ear.rotation.x = -0.08;
     g.add(ear);
   }
