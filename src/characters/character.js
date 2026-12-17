@@ -26,6 +26,14 @@ import { applyLookdev, collectInteractables, refineZone, LOOKDEV } from './lookd
 import { applyAccessories } from './accessories.js';
 import { createWindState, stepWind, windForce, triggerWindGust, setWindStrength } from '../core/wind.js';
 import { primaryAccessoryId } from '../core/wardrobe-catalog.js';
+import {
+  createEmotePlayback,
+  startEmote,
+  stepEmote,
+  createFineTune,
+  validateFineTune,
+  fineTuneToJoints,
+} from '../core/emotes.js';
 
 /** Map our expression ids → VRM preset blend weights */
 const VRM_EXPR = {
@@ -123,6 +131,12 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     frozen: false,
     fireflyTrack: null,
     fireflyNearUntil: 0,
+    emote: createEmotePlayback(),
+    fineTune: createFineTune(),
+    lowG: false,
+    strokeWarmth: 0,
+    strokeCooldown: 0,
+    _baseSpringGravity: null,
   };
 
   character.expression.defaultExpression = 'neutral';
@@ -179,9 +193,64 @@ export function setCharacterFrozen(character, frozen) {
  * @param {ReturnType<typeof createCharacterFromVRM>} character
  */
 export function hopCharacter(character) {
-  character.hop = impulse1D(character.hop, 4.2);
-  character.wind = triggerWindGust(character.wind, 0.55);
+  const impulse = character.lowG ? 2.2 : 4.2;
+  character.hop = impulse1D(character.hop, impulse);
+  if (character.lowG) {
+    character.hop = { ...character.hop, stiffness: 90, damping: 8 };
+  } else {
+    character.hop = { ...character.hop, stiffness: 220, damping: 14 };
+  }
+  character.wind = triggerWindGust(character.wind, character.lowG ? 0.35 : 0.55);
   character.blushBoost = Math.min(1, character.blushBoost + 0.15);
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {boolean} on
+ */
+export function setCharacterLowG(character, on) {
+  character.lowG = Boolean(on);
+  applyLowGGravity(character);
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {Partial<import('../core/emotes.js').FineTune>} fineTune
+ */
+export function setCharacterFineTune(character, fineTune) {
+  character.fineTune = validateFineTune({ ...character.fineTune, ...fineTune });
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {string} emoteId
+ */
+export function playCharacterEmote(character, emoteId) {
+  character.emote = startEmote(character.emote, emoteId);
+  // Fire first keyframe immediately
+  const { state, events } = stepEmote(character.emote, 0);
+  character.emote = state;
+  applyEmoteEvents(character, events, performance.now() / 1000);
+}
+
+/**
+ * Continuous headpat stroke — builds warmth / smile / blush.
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {number} now
+ * @param {number} [amount]
+ */
+export function strokeCharacter(character, now, amount = 0.08) {
+  character.strokeWarmth = Math.min(1, character.strokeWarmth + amount);
+  character.strokeCooldown = 0.45;
+  character.blushBoost = Math.min(1, character.blushBoost + amount * 0.9);
+  character.headTilt = impulse1D(character.headTilt, 0.35 * (Math.random() > 0.5 ? 1 : -1));
+  const warmth = character.strokeWarmth;
+  const expr = warmth > 0.65 ? 'happy' : warmth > 0.35 ? 'amused' : 'relaxed';
+  character.expression = triggerExpression(character.expression, expr, now, 1.2);
+  if (warmth > 0.4) {
+    character.mood = applyMoodEvent(character.mood, character.id, 'poke', now);
+  }
+  return warmth;
 }
 
 /**
@@ -280,8 +349,20 @@ export function updateCharacter(character, dt, ctx = {}) {
   const weight = Math.sin(character.idlePhase * 0.55) * 0.035;
   const shoulderLife = Math.sin(character.idlePhase * 0.8) * 0.02;
 
+  // Emote choreography
+  if (!character.emote.done) {
+    const stepped = stepEmote(character.emote, dt);
+    character.emote = stepped.state;
+    applyEmoteEvents(character, stepped.events, now);
+  }
+
+  // Stroke warmth decay
+  if (character.strokeCooldown > 0) character.strokeCooldown -= dt;
+  else character.strokeWarmth = Math.max(0, character.strokeWarmth - dt * 0.22);
+
   character.hop = stepSpring1D(character.hop, dt);
-  const hopY = Math.max(0, character.hop.pos);
+  const hopScale = character.lowG ? 1.55 : 1;
+  const hopY = Math.max(0, character.hop.pos) * hopScale;
 
   // Lean upper body toward firefly
   if (character.fireflyTrack) {
@@ -343,11 +424,23 @@ export function updateCharacter(character, dt, ctx = {}) {
     joints.l_lowerArm = addJoint(joints.l_lowerArm, { x: -0.8 * params.handRaise });
   }
 
+  // Fine-tune sliders
+  const ftJoints = fineTuneToJoints(character.fineTune ?? createFineTune());
+  for (const [k, v] of Object.entries(ftJoints)) {
+    joints[k] = addJoint(joints[k], v);
+  }
+  // Continuous stroke lean + smile boost via expression weights already handled
+  if (character.strokeWarmth > 0.05) {
+    joints.head = addJoint(joints.head, { x: -character.strokeWarmth * 0.08, y: character.headTilt.pos * 0.1 });
+  }
+
   applyHumanoidPose(character, joints);
+  applyFineTuneExpressions(character);
 
   character.group.position.x = character.worldOffset.x;
   character.group.position.z = character.worldOffset.z;
-  character.group.position.y = bounce + hopY;
+  const floatY = character.lowG ? 0.04 + Math.sin(t * 1.1) * 0.03 : 0;
+  character.group.position.y = bounce + hopY + floatY;
 
   if (Math.abs(character.spinVel) > 0.01) {
     character.facing += character.spinVel * dt;
@@ -585,7 +678,11 @@ export function pokeCharacter(character, zone, now, hitPoint = null) {
 export function startPullCharacter(character, worldPoint, now, zone = 'arm', side = 'left') {
   character.pull = beginPull(character.pull, worldPoint, zone);
   character.pull.limbSide = side;
-  const expr = character.id === 'sera' ? 'skeptical' : character.id === 'lyra' ? 'flustered' : 'surprised';
+  let expr = character.id === 'sera' ? 'skeptical' : character.id === 'lyra' ? 'flustered' : 'surprised';
+  if (zone === 'face' || zone === 'cheek') {
+    expr = character.id === 'sera' ? 'pout' : 'flustered';
+    character.blushBoost = Math.min(1, character.blushBoost + 0.35);
+  }
   character.expression = triggerExpression(character.expression, expr, now, 0.8);
   character.mood = applyMoodEvent(character.mood, character.id, 'pull', now);
 }
@@ -705,26 +802,87 @@ export function mirrorCharacterPose(character) {
 function applySpringWind(character, wf) {
   const mgr = character.vrm.springBoneManager;
   if (!mgr) return;
-  // three-vrm SpringBoneManager exposes joints / setGravity-like fields depending on version
   try {
-    const gravity = new THREE.Vector3(wf.x * 0.35, -1 + wf.y * 0.2, wf.z * 0.35);
+    const gy = character.lowG ? -0.18 : -1;
+    const gravity = new THREE.Vector3(wf.x * 0.35, gy + wf.y * 0.2, wf.z * 0.35);
     if (typeof mgr.setGravity === 'function') {
       mgr.setGravity(gravity);
     } else if (mgr.gravityDir && mgr.gravityPower != null) {
       mgr.gravityDir.copy(gravity).normalize();
-      mgr.gravityPower = 1 + wf.magnitude * 1.8;
+      mgr.gravityPower = character.lowG ? 0.25 + wf.magnitude : 1 + wf.magnitude * 1.8;
     } else if (mgr.joints) {
       for (const joint of mgr.joints) {
         if (joint.gravityDir) {
-          joint.gravityDir.set(wf.x * 0.4, -1, wf.z * 0.4).normalize();
+          joint.gravityDir.set(wf.x * 0.4, gy, wf.z * 0.4).normalize();
         }
         if (joint.gravityPower != null) {
-          joint.gravityPower = 0.8 + wf.magnitude * 2.2;
+          joint.gravityPower = character.lowG ? 0.2 + wf.magnitude * 0.4 : 0.8 + wf.magnitude * 2.2;
         }
       }
     }
   } catch {
     /* spring API variance */
+  }
+}
+
+function applyLowGGravity(character) {
+  const mgr = character.vrm.springBoneManager;
+  if (!mgr) return;
+  try {
+    const gy = character.lowG ? -0.15 : -1;
+    const power = character.lowG ? 0.22 : 1;
+    if (typeof mgr.setGravity === 'function') {
+      mgr.setGravity(new THREE.Vector3(0, gy, 0));
+    } else if (mgr.joints) {
+      for (const joint of mgr.joints) {
+        if (joint.gravityDir) joint.gravityDir.set(0, gy, 0).normalize();
+        if (joint.gravityPower != null) joint.gravityPower = power;
+      }
+    } else if (mgr.gravityDir) {
+      mgr.gravityDir.set(0, gy, 0);
+      if (mgr.gravityPower != null) mgr.gravityPower = power;
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {import('../core/emotes.js').EmoteKeyframe[]} events
+ * @param {number} now
+ */
+function applyEmoteEvents(character, events, now) {
+  for (const ev of events) {
+    if (ev.pose) character.poseBlend = requestPose(character.poseBlend, ev.pose, 0.45);
+    if (ev.expression) {
+      character.expression = triggerExpression(character.expression, ev.expression, now, 1.4);
+    }
+    if (ev.spinVel) character.spinVel += ev.spinVel;
+    if (ev.blush) character.blushBoost = Math.min(1, character.blushBoost + ev.blush);
+    if (ev.windGust) character.wind = triggerWindGust(character.wind, ev.windGust);
+    if (ev.hop) character.hop = impulse1D(character.hop, ev.hop);
+    if (ev.sparkle) character._emoteSparkle = true;
+  }
+}
+
+function applyFineTuneExpressions(character) {
+  const mgr = character.vrm.expressionManager;
+  if (!mgr) return;
+  const ft = character.fineTune;
+  if (!ft) return;
+  try {
+    if (ft.smile > 0.01) {
+      const cur = mgr.getValue?.('happy') ?? 0;
+      mgr.setValue('happy', Math.min(1, Math.max(cur, ft.smile)));
+    }
+    if (ft.wink > 0.01) {
+      mgr.setValue('blinkLeft', Math.max(mgr.getValue?.('blinkLeft') ?? 0, ft.wink));
+      const cur = mgr.getValue?.('happy') ?? 0;
+      mgr.setValue('happy', Math.min(1, Math.max(cur, ft.wink * 0.55)));
+    }
+  } catch {
+    /* expression API variance */
   }
 }
 

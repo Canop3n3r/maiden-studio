@@ -14,6 +14,9 @@ import {
   setCharacterHoldPose,
   setCharacterWind,
   setCharacterFrozen,
+  setCharacterLowG,
+  setCharacterFineTune,
+  playCharacterEmote,
   hopCharacter,
   gustCharacter,
   resetCharacterPose,
@@ -56,15 +59,17 @@ const saveData = persistence.load();
 const characters = {};
 let activeId = saveData.activeCharacter || 'clara';
 let activePose = 'relaxed';
+let activeEmote = null;
 let holdPose = false;
-let windStrength = 0.15;
+let windStrength = typeof saveData.wind === 'number' ? saveData.wind : 0.15;
 let fireflyOn = false;
+let lowG = Boolean(saveData.lowG);
 let frozen = false;
 /** @type {ReturnType<typeof createHUD> | null} */
 let hud = null;
 /** @type {ReturnType<typeof createControls> | null} */
 let controls = null;
-let cameraPreset = 'full';
+let cameraPreset = saveData.cameraPreset || 'full';
 
 function setLoading(ratio, label) {
   const pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
@@ -109,6 +114,15 @@ function runQuickAction(kind) {
     hopCharacter(c);
     audio.play('tickle');
     burstNearHead(c, '#ffe8c0');
+  } else if (kind === 'petals') {
+    const kindPetals = studio.backdropId === 'starlight' ? 'stars' : 'petals';
+    fx.startPetalShower(5, kindPetals);
+    setCharacterExpression(c, 'happy', now);
+    c.blushBoost = Math.min(1, c.blushBoost + 0.25);
+    // Look up in delight
+    c.lookTarget.position.y += 0.35;
+    audio.play('gust');
+    burstNearHead(c, kindPetals === 'stars' ? '#d0e4ff' : '#ffc0d8');
   }
   hud?.setMood(c.mood.value);
   hud?.refresh();
@@ -120,9 +134,15 @@ function syncSaveCharacter() {
   saveData.characters[c.id] = {
     mood: c.mood.value,
     outfit: c.outfit,
+    fineTune: c.fineTune,
   };
   saveData.activeCharacter = activeId;
   saveData.backdrop = studio.backdropId;
+  saveData.wind = windStrength;
+  saveData.keyLightAngle = studio.keyLightAngle;
+  saveData.rimGlow = studio.rimGlow;
+  saveData.cameraPreset = cameraPreset;
+  saveData.lowG = lowG;
 }
 
 function selectCharacter(id) {
@@ -134,6 +154,7 @@ function selectCharacter(id) {
   setCharacterHoldPose(characters[activeId], holdPose);
   setCharacterWind(characters[activeId], windStrength);
   setCharacterFrozen(characters[activeId], frozen);
+  setCharacterLowG(characters[activeId], lowG);
   syncSaveCharacter();
   hud?.refresh();
 }
@@ -154,14 +175,18 @@ async function boot() {
       mood: entry?.mood ?? 50,
       outfit: entry?.outfit ? validateOutfit(entry.outfit).outfit : undefined,
     });
+    if (entry?.fineTune) setCharacterFineTune(characters[id], entry.fineTune);
     characters[id].group.visible = false;
     setCharacterWind(characters[id], windStrength);
+    setCharacterLowG(characters[id], lowG);
     studio.scene.add(characters[id].group);
   }
 
   if (!characters[activeId]) activeId = 'clara';
   characters[activeId].group.visible = true;
   studio.setBackdrop(saveData.backdrop || 'portrait');
+  if (typeof saveData.keyLightAngle === 'number') studio.setKeyLightAngle(saveData.keyLightAngle);
+  if (typeof saveData.rimGlow === 'number') studio.setRimGlow(saveData.rimGlow);
 
   controls = createControls({
     canvas,
@@ -172,7 +197,13 @@ async function boot() {
       hud?.setMood(characters[activeId].mood.value);
       syncSaveCharacter();
     },
-    onPokeFx: (zone, point) => {
+    onPokeFx: (zone, point, _expr, meta) => {
+      if (meta?.stroke) {
+        fx.floatHeartsAt(point, 3 + Math.floor((meta.warmth ?? 0) * 4));
+        fx.burstAt(point, '#ffe0b0', 6);
+        audio.play('headpat');
+        return;
+      }
       const color = zone === 'hair' || zone === 'head' ? '#ffe0b0' : '#ffc0d0';
       fx.burstAt(point, color, zone === 'hair' ? 16 : 10);
       if (zone === 'hair' || zone === 'head') audio.play('headpat');
@@ -199,9 +230,13 @@ async function boot() {
     getKeyLightAngle: () => studio.keyLightAngle,
     getRimGlow: () => studio.rimGlow,
     getFirefly: () => fireflyOn,
+    getLowG: () => lowG,
     getFrozen: () => frozen,
+    getEmote: () => activeEmote,
+    getFineTune: () => characters[activeId]?.fineTune,
     getSavedLooks: () => savedLooks.load(),
     setMode: (mode) => controls?.setMode(mode),
+    setDrawerLift: (v) => controls?.setDrawerLift?.(v),
     selectCharacter,
     setMood: (value) => {
       characters[activeId].mood = setMoodValue(characters[activeId].mood, value);
@@ -277,6 +312,25 @@ async function boot() {
     setFirefly: (on) => {
       fireflyOn = Boolean(on);
       firefly.setEnabled(fireflyOn);
+    },
+    setLowG: (on) => {
+      lowG = Boolean(on);
+      for (const id of CHARACTER_IDS) setCharacterLowG(characters[id], lowG);
+      syncSaveCharacter();
+    },
+    setFineTune: (partial) => {
+      setCharacterFineTune(characters[activeId], partial);
+      syncSaveCharacter();
+    },
+    playEmote: (id) => {
+      activeEmote = id;
+      playCharacterEmote(characters[activeId], id);
+      if (id === 'magic-cast') {
+        setTimeout(() => fx.burstAt(new THREE.Vector3(0.2, 1.6, 0.3), '#ffe8a0', 20), 900);
+        setTimeout(() => fx.startPetalShower(2.2, 'stars'), 1000);
+      }
+      audio.play(id === 'big-stretch' ? 'gust' : 'twirl');
+      hud?.refresh();
     },
     setFrozen: (on) => {
       frozen = Boolean(on);
@@ -380,6 +434,14 @@ async function boot() {
       fireflyWorldPos: fireflyOn ? fly.worldPos : null,
       fireflyNearFace: fireflyOn && fly.nearFace,
     });
+    if (character._emoteSparkle) {
+      character._emoteSparkle = false;
+      burstNearHead(character, '#ffe8a0');
+      fx.startPetalShower(1.8, 'stars');
+    }
+    if (character.emote?.done && activeEmote && character.emote.activeId == null) {
+      // keep last emote id for UI highlight until another plays
+    }
     controls?.updateCamera(character.group, dt);
     gizmos.sync(character.vrm, controls?.getMode() === 'move', null, studio.camera);
     studio.update?.(dt);
@@ -448,18 +510,36 @@ async function boot() {
       firefly.setEnabled(fireflyOn);
       hud?.refresh();
     },
+    setLowG: (on) => {
+      lowG = Boolean(on);
+      for (const id of CHARACTER_IDS) setCharacterLowG(characters[id], lowG);
+      hud?.refresh();
+    },
     setFrozen: (on) => {
       frozen = Boolean(on);
       setCharacterFrozen(characters[activeId], frozen);
       hud?.setFrozen?.(frozen);
     },
+    playEmote: (id) => {
+      activeEmote = id;
+      playCharacterEmote(characters[activeId], id);
+      hud?.refresh();
+    },
+    setFineTune: (partial) => {
+      setCharacterFineTune(characters[activeId], partial);
+    },
+    petalShower: () => runQuickAction('petals'),
+    setDrawerLift: (v) => controls?.setDrawerLift?.(v),
     getFirefly: () => fireflyOn,
+    getLowG: () => lowG,
     getFrozen: () => frozen,
     getKeyLightAngle: () => studio.keyLightAngle,
     getRimGlow: () => studio.rimGlow,
     getMood: () => characters[activeId].mood.value,
     getExpression: () => characters[activeId].expression.current,
     getOutfit: () => characters[activeId].outfit,
+    getEmote: () => activeEmote,
+    getFineTune: () => characters[activeId]?.fineTune,
     ready: true,
   };
 }

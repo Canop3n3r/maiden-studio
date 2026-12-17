@@ -4,9 +4,11 @@
 
 import { starterOutfit, validateOutfit } from './wardrobe-catalog.js';
 import { clampMood } from './mood.js';
+import { createFineTune, validateFineTune } from './emotes.js';
 
-export const STORAGE_KEY = 'maiden-studio-v3-sprint';
-export const SCHEMA_VERSION = 4;
+export const STORAGE_KEY = 'maiden-studio-v4-sprint6';
+export const LEGACY_KEYS = Object.freeze(['maiden-studio-v3-sprint', 'maiden-studio-v2-vrm']);
+export const SCHEMA_VERSION = 5;
 
 export const CHARACTER_IDS = Object.freeze(['clara', 'sera', 'lyra']);
 
@@ -22,7 +24,12 @@ const BACKDROP_IDS = Object.freeze([
  *   version: number,
  *   activeCharacter: string,
  *   backdrop: string,
- *   characters: Record<string, { mood: number, outfit: object }>,
+ *   wind: number,
+ *   keyLightAngle: number,
+ *   rimGlow: number,
+ *   cameraPreset: string,
+ *   lowG: boolean,
+ *   characters: Record<string, { mood: number, outfit: object, fineTune?: object }>,
  * }} SaveData
  */
 
@@ -35,12 +42,18 @@ export function createDefaultSave() {
     characters[id] = {
       mood: 50,
       outfit: starterOutfit(id),
+      fineTune: createFineTune(),
     };
   }
   return {
     version: SCHEMA_VERSION,
     activeCharacter: 'clara',
     backdrop: 'portrait',
+    wind: 0.15,
+    keyLightAngle: 42,
+    rimGlow: 0.65,
+    cameraPreset: 'full',
+    lowG: false,
     characters,
   };
 }
@@ -71,7 +84,6 @@ export function deserializeSave(raw) {
     errors.push(`Unknown character ${obj.activeCharacter}`);
   }
 
-  // Migrate old backdrop ids
   const backdropMap = {
     'warm-loft': 'warm-sunset',
     moonlit: 'starlight',
@@ -82,6 +94,16 @@ export function deserializeSave(raw) {
     data.backdrop = rawBackdrop;
   }
 
+  if (typeof obj.wind === 'number') data.wind = Math.min(1, Math.max(0, obj.wind));
+  if (typeof obj.keyLightAngle === 'number') {
+    data.keyLightAngle = ((obj.keyLightAngle % 360) + 360) % 360;
+  }
+  if (typeof obj.rimGlow === 'number') data.rimGlow = Math.min(1, Math.max(0, obj.rimGlow));
+  if (obj.cameraPreset === 'full' || obj.cameraPreset === 'upper' || obj.cameraPreset === 'face') {
+    data.cameraPreset = obj.cameraPreset;
+  }
+  data.lowG = Boolean(obj.lowG);
+
   if (obj.characters && typeof obj.characters === 'object') {
     for (const id of CHARACTER_IDS) {
       const entry = obj.characters[id];
@@ -89,7 +111,11 @@ export function deserializeSave(raw) {
       const mood = typeof entry.mood === 'number' ? clampMood(entry.mood) : 50;
       const validated = validateOutfit(entry.outfit);
       if (!validated.ok) errors.push(...validated.errors.map((e) => `${id}: ${e}`));
-      data.characters[id] = { mood, outfit: validated.outfit };
+      data.characters[id] = {
+        mood,
+        outfit: validated.outfit,
+        fineTune: validateFineTune(entry.fineTune),
+      };
     }
   }
 
@@ -112,7 +138,13 @@ export function createPersistence(storage) {
   return {
     load() {
       try {
-        const raw = storage.getItem(STORAGE_KEY) ?? storage.getItem('maiden-studio-v2-vrm');
+        let raw = storage.getItem(STORAGE_KEY);
+        if (!raw) {
+          for (const key of LEGACY_KEYS) {
+            raw = storage.getItem(key);
+            if (raw) break;
+          }
+        }
         if (!raw) return createDefaultSave();
         return deserializeSave(JSON.parse(raw)).data;
       } catch {

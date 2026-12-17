@@ -57,7 +57,81 @@ export function createFxLayer(scene) {
     ripples.push({ mesh: ring, age: 0, life: 0.45 });
   }
 
+  // Floating hearts / stars for continuous headpat
+  const heartGeo = new THREE.BufferGeometry();
+  const heartN = 24;
+  const heartPos = new Float32Array(heartN * 3);
+  const heartLife = new Float32Array(heartN);
+  heartGeo.setAttribute('position', new THREE.BufferAttribute(heartPos, 3));
+  const heartMat = new THREE.PointsMaterial({
+    color: '#ffb0c8',
+    size: 0.05,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  const hearts = new THREE.Points(heartGeo, heartMat);
+  hearts.frustumCulled = false;
+  scene.add(hearts);
+  let heartCursor = 0;
+
+  function floatHeartsAt(worldPoint, count = 4) {
+    for (let i = 0; i < count; i++) {
+      const idx = (heartCursor + i) % heartN;
+      heartPos[idx * 3] = worldPoint.x + (Math.random() - 0.5) * 0.18;
+      heartPos[idx * 3 + 1] = worldPoint.y + Math.random() * 0.08;
+      heartPos[idx * 3 + 2] = worldPoint.z + (Math.random() - 0.5) * 0.12;
+      heartLife[idx] = 0.7 + Math.random() * 0.4;
+    }
+    heartCursor = (heartCursor + count) % heartN;
+    heartGeo.attributes.position.needsUpdate = true;
+    heartMat.opacity = 0.85;
+  }
+
+  // Petal / starlight shower
+  const petalMax = 64;
+  const petalGeo = new THREE.BufferGeometry();
+  const petalPos = new Float32Array(petalMax * 3);
+  const petalVel = new Float32Array(petalMax * 3);
+  const petalLife = new Float32Array(petalMax);
+  petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPos, 3));
+  const petalMat = new THREE.PointsMaterial({
+    color: '#ffc8d8',
+    size: 0.055,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  const petals = new THREE.Points(petalGeo, petalMat);
+  petals.frustumCulled = false;
+  scene.add(petals);
+  let petalActiveUntil = 0;
+  let petalTime = 0;
+
+  /**
+   * @param {number} [duration]
+   * @param {'petals'|'stars'} [kind]
+   */
+  function startPetalShower(duration = 4.5, kind = 'petals') {
+    petalActiveUntil = petalTime + duration;
+    petalMat.color.set(kind === 'stars' ? '#e8f0ff' : '#ffc0d4');
+    petalMat.opacity = 0.9;
+    for (let i = 0; i < petalMax; i++) {
+      petalPos[i * 3] = (Math.random() - 0.5) * 2.4;
+      petalPos[i * 3 + 1] = 1.6 + Math.random() * 1.8;
+      petalPos[i * 3 + 2] = (Math.random() - 0.5) * 1.6;
+      petalVel[i * 3] = (Math.random() - 0.5) * 0.25;
+      petalVel[i * 3 + 1] = -0.25 - Math.random() * 0.35;
+      petalVel[i * 3 + 2] = (Math.random() - 0.5) * 0.2;
+      petalLife[i] = 1.5 + Math.random() * 2.5;
+    }
+    petalGeo.attributes.position.needsUpdate = true;
+  }
+
   function update(dt) {
+    petalTime += dt;
     for (let i = ripples.length - 1; i >= 0; i--) {
       const r = ripples[i];
       r.age += dt;
@@ -84,9 +158,43 @@ export function createFxLayer(scene) {
     } else {
       sparkleMat.opacity = Math.max(0, sparkleMat.opacity - dt * 2);
     }
+
+    let anyHeart = false;
+    for (let i = 0; i < heartN; i++) {
+      if (heartLife[i] <= 0) continue;
+      anyHeart = true;
+      heartLife[i] -= dt;
+      heartPos[i * 3 + 1] += dt * 0.35;
+      heartPos[i * 3] += Math.sin(petalTime * 3 + i) * dt * 0.08;
+    }
+    if (anyHeart) {
+      heartGeo.attributes.position.needsUpdate = true;
+    } else {
+      heartMat.opacity = Math.max(0, heartMat.opacity - dt * 1.5);
+    }
+
+    if (petalTime < petalActiveUntil) {
+      for (let i = 0; i < petalMax; i++) {
+        petalLife[i] -= dt;
+        petalPos[i * 3] += petalVel[i * 3] * dt;
+        petalPos[i * 3 + 1] += petalVel[i * 3 + 1] * dt;
+        petalPos[i * 3 + 2] += petalVel[i * 3 + 2] * dt;
+        petalPos[i * 3] += Math.sin(petalTime * 2 + i) * dt * 0.12;
+        if (petalPos[i * 3 + 1] < 0.05 || petalLife[i] <= 0) {
+          petalPos[i * 3] = (Math.random() - 0.5) * 2.4;
+          petalPos[i * 3 + 1] = 2.0 + Math.random() * 1.2;
+          petalPos[i * 3 + 2] = (Math.random() - 0.5) * 1.6;
+          petalLife[i] = 1.5 + Math.random() * 2;
+        }
+      }
+      petalGeo.attributes.position.needsUpdate = true;
+      petalMat.opacity = 0.75 + Math.sin(petalTime * 4) * 0.1;
+    } else {
+      petalMat.opacity = Math.max(0, petalMat.opacity - dt * 0.8);
+    }
   }
 
-  return { burstAt, update };
+  return { burstAt, floatHeartsAt, startPetalShower, update };
 }
 
 const GIZMO_DEFS = [

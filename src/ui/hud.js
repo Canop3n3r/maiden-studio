@@ -7,6 +7,7 @@ import {
   presetsForCharacter,
 } from '../core/wardrobe-catalog.js';
 import { POSES } from '../core/poses.js';
+import { EMOTES } from '../core/emotes.js';
 import { EXPRESSION_PILLS } from '../core/expressions.js';
 import { BACKDROPS } from '../studio/scene.js';
 import { moodLabel } from '../core/mood.js';
@@ -35,6 +36,9 @@ export function createHUD(api) {
   const savedLooksEl = document.getElementById('saved-looks');
   const holdPoseToggle = document.getElementById('hold-pose-toggle');
   const fireflyToggle = document.getElementById('firefly-toggle');
+  const lowgToggle = document.getElementById('lowg-toggle');
+  const lowgStudioToggle = document.getElementById('lowg-studio-toggle');
+  const emoteList = document.getElementById('emote-list');
   const freezeBtn = document.getElementById('btn-freeze');
   const photoFreezeBtn = document.getElementById('btn-photo-freeze');
 
@@ -43,6 +47,21 @@ export function createHUD(api) {
   let panelCollapsed = false;
   let photoMode = false;
   let frozen = false;
+
+  function syncPill(el, on) {
+    if (!el) return;
+    el.setAttribute('aria-checked', on ? 'true' : 'false');
+    el.classList.toggle('active', on);
+  }
+
+  function bindPill(el, getter, setter) {
+    if (!el) return;
+    el.addEventListener('click', () => {
+      const next = !getter();
+      setter(next);
+      syncPill(el, next);
+    });
+  }
 
   document.querySelectorAll('.tab').forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -77,19 +96,29 @@ export function createHUD(api) {
     document.getElementById('btn-show-hud').classList.add('hidden');
   });
 
+  function syncDrawerCamera() {
+    const mobile = window.matchMedia('(max-width: 768px)').matches;
+    const domCollapsed = panel?.classList.contains('collapsed');
+    panelCollapsed = Boolean(domCollapsed);
+    const open = mobile && !panelCollapsed && !photoMode;
+    api.setDrawerLift?.(open ? 1 : 0);
+  }
+
   const drawer = document.getElementById('btn-drawer');
   drawer.addEventListener('click', () => {
     panelCollapsed = !panelCollapsed;
     panel.classList.toggle('collapsed', panelCollapsed);
     drawer.classList.toggle('open', !panelCollapsed);
+    syncDrawerCamera();
   });
 
   document.getElementById('btn-mute')?.addEventListener('click', () => {
     const muted = api.toggleMute?.();
     const btn = document.getElementById('btn-mute');
     if (btn) {
-      btn.textContent = muted ? '🔇' : '♪';
       btn.classList.toggle('active', muted);
+      btn.querySelector('.icon-speaker')?.classList.toggle('hidden', muted);
+      btn.querySelector('.icon-muted')?.classList.toggle('hidden', !muted);
     }
   });
 
@@ -140,8 +169,53 @@ export function createHUD(api) {
     if (name) api.saveLookSlot?.(name);
   });
 
-  if (fireflyToggle) {
-    fireflyToggle.addEventListener('change', () => api.setFirefly?.(fireflyToggle.checked));
+  bindPill(fireflyToggle, () => Boolean(api.getFirefly?.()), (on) => api.setFirefly?.(on));
+  bindPill(lowgToggle, () => Boolean(api.getLowG?.()), (on) => {
+    api.setLowG?.(on);
+    syncPill(lowgStudioToggle, on);
+  });
+  bindPill(lowgStudioToggle, () => Boolean(api.getLowG?.()), (on) => {
+    api.setLowG?.(on);
+    syncPill(lowgToggle, on);
+  });
+
+  function wireFineTune(id, key, scale = 0.01) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      api.setFineTune?.({ [key]: Number(el.value) * scale });
+    });
+  }
+  wireFineTune('ft-head-turn', 'headTurn', 0.01);
+  wireFineTune('ft-head-tilt', 'headTilt', 0.01);
+  wireFineTune('ft-smile', 'smile', 0.01);
+  wireFineTune('ft-wink', 'wink', 0.01);
+  wireFineTune('ft-arm-lift', 'armLift', 0.01);
+
+  function renderEmotes(activeId) {
+    if (!emoteList) return;
+    emoteList.innerHTML = '';
+    for (const emote of EMOTES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `chip${activeId === emote.id ? ' active' : ''}`;
+      btn.textContent = emote.name;
+      btn.addEventListener('click', () => api.playEmote?.(emote.id));
+      emoteList.appendChild(btn);
+    }
+  }
+
+  function syncFineTuneSliders() {
+    const ft = api.getFineTune?.() ?? {};
+    const set = (id, v, mult = 100) => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) el.value = String(Math.round((v ?? 0) * mult));
+    };
+    set('ft-head-turn', ft.headTurn);
+    set('ft-head-tilt', ft.headTilt);
+    set('ft-smile', ft.smile);
+    set('ft-wink', ft.wink);
+    set('ft-arm-lift', ft.armLift);
   }
 
   function renderCharacters(activeId) {
@@ -379,6 +453,7 @@ export function createHUD(api) {
   renderRecolorChannels();
   renderSwatches(api.getOutfit());
   renderAccessories(api.getOutfit());
+  renderEmotes(api.getEmote?.());
   renderPoses(api.getPose());
   renderExpressions(api.getExpression?.());
   renderBackdrops(api.getBackdrop());
@@ -388,13 +463,18 @@ export function createHUD(api) {
   if (windSlider) windSlider.value = String(Math.round((api.getWind?.() ?? 0.15) * 100));
   if (keyLightSlider) keyLightSlider.value = String(Math.round(api.getKeyLightAngle?.() ?? 42));
   if (rimGlowSlider) rimGlowSlider.value = String(Math.round((api.getRimGlow?.() ?? 0.65) * 100));
-  if (fireflyToggle) fireflyToggle.checked = Boolean(api.getFirefly?.());
+  syncPill(fireflyToggle, Boolean(api.getFirefly?.()));
+  syncPill(lowgToggle, Boolean(api.getLowG?.()));
+  syncPill(lowgStudioToggle, Boolean(api.getLowG?.()));
+  syncFineTuneSliders();
   syncFreezeButtons();
 
   if (window.matchMedia('(max-width: 820px)').matches) {
     panelCollapsed = false;
     drawer.classList.add('open');
   }
+  syncDrawerCamera();
+  window.addEventListener('resize', () => syncDrawerCamera());
 
   return {
     refresh() {
@@ -403,15 +483,20 @@ export function createHUD(api) {
       renderPresets(api.getActiveId());
       renderSwatches(api.getOutfit());
       renderAccessories(api.getOutfit());
+      renderEmotes(api.getEmote?.());
       renderPoses(api.getPose());
       renderExpressions(api.getExpression?.());
       renderBackdrops(api.getBackdrop());
       renderCameraPresets(api.getCameraPreset?.() ?? 'full');
       renderSavedLooks();
       if (holdPoseToggle) holdPoseToggle.checked = Boolean(api.getHoldPose?.());
-      if (fireflyToggle) fireflyToggle.checked = Boolean(api.getFirefly?.());
+      syncPill(fireflyToggle, Boolean(api.getFirefly?.()));
+      syncPill(lowgToggle, Boolean(api.getLowG?.()));
+      syncPill(lowgStudioToggle, Boolean(api.getLowG?.()));
+      syncFineTuneSliders();
       frozen = Boolean(api.getFrozen?.());
       syncFreezeButtons();
+      syncDrawerCamera();
     },
     setMood(value) {
       renderMood(value, api.getExpression?.());

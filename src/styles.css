@@ -526,6 +526,62 @@ body {
   background: var(--accent-soft);
 }
 
+.icon-svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.icon-btn .hidden {
+  display: none;
+}
+
+.pill-toggle-row {
+  justify-content: space-between;
+}
+
+.pill-toggle {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--stroke);
+  background: rgba(255, 236, 220, 0.08);
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.pill-toggle[aria-checked='true'] {
+  background: var(--accent-soft);
+  border-color: rgba(212, 165, 116, 0.55);
+}
+
+.pill-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #f6ebe3;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease;
+}
+
+.pill-toggle[aria-checked='true'] .pill-knob {
+  transform: translateX(20px);
+  background: var(--accent);
+}
+
+.fine-tune-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 .photo-exit {
   position: fixed;
   bottom: calc(16px + var(--safe-bottom));

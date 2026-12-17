@@ -54,12 +54,35 @@
                 Face
               </button>
             </div>
-            <button type="button" id="btn-mute" class="icon-btn" title="Mute SFX" aria-label="Mute">♪</button>
-            <button type="button" id="btn-photo" class="icon-btn" title="Photo Mode" aria-label="Photo Mode">
-              ⌕
+            <button type="button" id="btn-mute" class="icon-btn" title="Mute Sound" aria-label="Mute Sound">
+              <svg class="icon-svg icon-speaker" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M4 10v4h3l4 3V7L7 10H4zm11.5 2a3.5 3.5 0 0 0-1.8-3.05v6.1A3.5 3.5 0 0 0 15.5 12zm0-7.1v2.06A5.5 5.5 0 0 1 19 12a5.5 5.5 0 0 1-3.5 5.04v2.06A7.5 7.5 0 0 0 21 12a7.5 7.5 0 0 0-5.5-7.1z"
+                />
+              </svg>
+              <svg class="icon-svg icon-muted hidden" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M4 10v4h3l4 3V7L7 10H4zm12.5 2 2.1-2.1 1.4 1.4L18 13.4l2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2-2.1-2.1 1.4-1.4L16.5 12z"
+                />
+              </svg>
             </button>
-            <button type="button" id="btn-hide-hud" class="icon-btn hide-hud-btn" title="Hide HUD" aria-label="Hide HUD">
-              ◻
+            <button type="button" id="btn-photo" class="icon-btn" title="Photo Mode" aria-label="Photo Mode">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 5.5A4.5 4.5 0 1 1 7.5 13 4.5 4.5 0 0 1 12 8.5zm0 2A2.5 2.5 0 1 0 14.5 13 2.5 2.5 0 0 0 12 10.5z"
+                />
+              </svg>
+            </button>
+            <button type="button" id="btn-hide-hud" class="icon-btn hide-hud-btn" title="Hide Panel" aria-label="Hide Panel">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M4 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm13 0h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3V5z"
+                />
+              </svg>
             </button>
           </div>
         </header>
@@ -99,10 +122,33 @@
                 <button type="button" class="chip" data-quick="twirl">Twirl</button>
                 <button type="button" class="chip" data-quick="gust">Wind Gust</button>
                 <button type="button" class="chip" data-quick="hop">Hop / Bounce</button>
+                <button type="button" class="chip" data-quick="petals">Petal Shower</button>
               </div>
-              <label class="toggle-row">
-                <input type="checkbox" id="firefly-toggle" />
+              <label class="toggle-row pill-toggle-row">
                 <span>Firefly Toy</span>
+                <button
+                  type="button"
+                  id="firefly-toggle"
+                  class="pill-toggle"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Firefly Toy"
+                >
+                  <span class="pill-knob"></span>
+                </button>
+              </label>
+              <label class="toggle-row pill-toggle-row">
+                <span>Low-G Float</span>
+                <button
+                  type="button"
+                  id="lowg-toggle"
+                  class="pill-toggle"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Low-G Float"
+                >
+                  <span class="pill-knob"></span>
+                </button>
               </label>
               <p class="section-label">Saved Looks</p>
               <div id="saved-looks" class="chip-grid"></div>
@@ -134,10 +180,35 @@
             </section>
 
             <section id="tab-poses" class="tab-panel" role="tabpanel">
+              <p class="section-label">Choreographed Emotes</p>
+              <div id="emote-list" class="chip-grid"></div>
               <p class="section-label">Poses</p>
               <div id="pose-list" class="chip-grid"></div>
               <p class="section-label">Expressions</p>
               <div id="expression-list" class="chip-grid"></div>
+              <p class="section-label">Fine-Tune</p>
+              <div class="fine-tune-block">
+                <div class="blush-row">
+                  <span class="mood-label">Head Turn</span>
+                  <input type="range" id="ft-head-turn" class="mood-slider" min="-100" max="100" value="0" aria-label="Head Turn" />
+                </div>
+                <div class="blush-row">
+                  <span class="mood-label">Head Tilt</span>
+                  <input type="range" id="ft-head-tilt" class="mood-slider" min="-100" max="100" value="0" aria-label="Head Tilt" />
+                </div>
+                <div class="blush-row">
+                  <span class="mood-label">Smile</span>
+                  <input type="range" id="ft-smile" class="mood-slider" min="0" max="100" value="0" aria-label="Smile" />
+                </div>
+                <div class="blush-row">
+                  <span class="mood-label">Wink</span>
+                  <input type="range" id="ft-wink" class="mood-slider" min="0" max="100" value="0" aria-label="Wink" />
+                </div>
+                <div class="blush-row">
+                  <span class="mood-label">Arm Lift</span>
+                  <input type="range" id="ft-arm-lift" class="mood-slider" min="0" max="100" value="0" aria-label="Arm Lift" />
+                </div>
+              </div>
               <label class="toggle-row">
                 <input type="checkbox" id="hold-pose-toggle" />
                 <span>Hold Pose (vs Spring Back)</span>
@@ -160,6 +231,19 @@
                 <input type="range" id="wind-slider" class="mood-slider" min="0" max="100" value="15" aria-label="Wind" />
               </div>
               <button type="button" id="btn-wind-gust" class="action-btn primary">Wind Gust</button>
+              <label class="toggle-row pill-toggle-row">
+                <span>Low-G / Moon Float</span>
+                <button
+                  type="button"
+                  id="lowg-studio-toggle"
+                  class="pill-toggle"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Low-G Moon Float"
+                >
+                  <span class="pill-knob"></span>
+                </button>
+              </label>
               <p class="section-label">Lighting</p>
               <div class="blush-row">
                 <span class="mood-label">Key Angle</span>

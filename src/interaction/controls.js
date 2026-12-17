@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   pokeCharacter,
+  strokeCharacter,
   startPullCharacter,
   movePullCharacter,
   endPullCharacter,
@@ -41,8 +42,14 @@ export function createControls({
   let pinchStartDist = 0;
   let lastTap = 0;
   let lastSpinDx = 0;
+  let strokeAcc = 0;
+  let drawerLift = 0;
+  let targetDrawerLift = 0;
+  let strokeHeartTimer = 0;
 
   const PULL_ZONES = new Set(['hand', 'arm', 'head', 'hair', 'face', 'shoulder', 'skirt', 'waist']);
+  const STROKE_ZONES = new Set(['head', 'hair']);
+  const CHEEK_ZONES = new Set(['face', 'cheek']);
 
   function cameraPresetsForAspect() {
     const aspect = camera.aspect || 16 / 9;
@@ -175,7 +182,19 @@ export function createControls({
     if (hit) {
       let zone = hit.object.userData.zone || 'torso';
       zone = refineZone(zone, hit.point, character.group);
-      if (PULL_ZONES.has(zone) && (zone === 'hand' || zone === 'arm' || zone === 'shoulder' || zone === 'skirt')) {
+      if (STROKE_ZONES.has(zone)) {
+        // Continuous headpat stroke
+        dragKind = 'stroke';
+        strokeAcc = 0;
+        const warmth = strokeCharacter(character, now, 0.12);
+        onPokeFx?.(zone, hit.point, 'happy', { stroke: true, warmth });
+        onMoodChange?.();
+      } else if (CHEEK_ZONES.has(zone)) {
+        // Cheek pull / nudge
+        dragKind = 'cheek';
+        startPullCharacter(character, hit.point, now, 'face', inferSide(hit, character));
+        onMoodChange?.();
+      } else if (PULL_ZONES.has(zone) && (zone === 'hand' || zone === 'arm' || zone === 'shoulder' || zone === 'skirt')) {
         dragKind = 'pull';
         const side = inferSide(hit, character);
         startPullCharacter(character, hit.point, now, zone, side);
@@ -204,14 +223,42 @@ export function createControls({
     const character = getCharacter();
     if (!character) return;
 
-    if (dragKind === 'pull') {
+    if (dragKind === 'stroke') {
+      const dist = Math.hypot(dx, dy);
+      strokeAcc += dist;
+      strokeHeartTimer -= 0.016;
+      if (strokeAcc > 10) {
+        const warmth = strokeCharacter(character, performance.now() / 1000, Math.min(0.12, strokeAcc * 0.004));
+        strokeAcc = 0;
+        onMoodChange?.();
+        if (strokeHeartTimer <= 0) {
+          const head = character.group.position.clone();
+          head.y = 1.5;
+          onPokeFx?.('hair', head, 'happy', { stroke: true, warmth });
+          strokeHeartTimer = 0.28;
+        }
+      }
+      return;
+    }
+
+    if (dragKind === 'cheek' || dragKind === 'pull') {
       const y =
         character.pull?.limb === 'head' || character.pull?.limb === 'hair' || character.pull?.limb === 'face'
           ? 1.45
           : character.pull?.limb === 'waist'
             ? 0.95
             : 1.1;
-      movePullCharacter(character, worldFromPointer(y));
+      // Soften cheek tug travel
+      const pt = worldFromPointer(y);
+      if (dragKind === 'cheek' && character.pull?.origin) {
+        const ox = character.pull.origin.x;
+        const oy = character.pull.origin.y;
+        const oz = character.pull.origin.z;
+        pt.x = ox + (pt.x - ox) * 0.45;
+        pt.y = oy + (pt.y - oy) * 0.35;
+        pt.z = oz + (pt.z - oz) * 0.35;
+      }
+      movePullCharacter(character, pt);
       return;
     }
 
@@ -244,8 +291,11 @@ export function createControls({
   function onPointerUp(e) {
     const character = getCharacter();
     const now = performance.now() / 1000;
-    if (dragKind === 'pull' && character) {
+    if ((dragKind === 'pull' || dragKind === 'cheek') && character) {
       endPullCharacter(character, now);
+      onMoodChange?.();
+    }
+    if (dragKind === 'stroke' && character) {
       onMoodChange?.();
     }
     if (dragKind === 'spin' && character) {
@@ -317,21 +367,35 @@ export function createControls({
   canvas.addEventListener('touchmove', onTouchMove, { passive: true });
   canvas.addEventListener('click', onClick);
 
+  /**
+   * Mobile drawer open → lift framing so face stays in open viewport.
+   * @param {number} amount 0–1
+   */
+  function setDrawerLift(amount) {
+    targetDrawerLift = Math.min(1, Math.max(0, amount));
+  }
+
   function updateCamera(target, dt = 1 / 60) {
     const damp = 1 - Math.exp(-8 * dt);
     orbit.theta += (targetOrbit.theta - orbit.theta) * damp;
     orbit.phi += (targetOrbit.phi - orbit.phi) * damp;
     orbit.radius += (targetOrbit.radius - orbit.radius) * damp;
     lookHeight += (targetLookHeight - lookHeight) * damp;
+    drawerLift += (targetDrawerLift - drawerLift) * (1 - Math.exp(-10 * dt));
 
     const tx = target?.position.x ?? 0;
-    const ty = lookHeight;
+    // Mobile sheet open: keep face/upper body in the clear viewport ABOVE the drawer.
+    // Look slightly below the subject so the head sits in the upper third of the frame.
+    const lift = drawerLift;
+    const radiusScale = 1 - lift * 0.32;
+    const radius = orbit.radius * radiusScale;
+    const subjectY = lookHeight + lift * 0.42;
     const tz = target?.position.z ?? 0;
-    const x = tx + Math.sin(orbit.theta) * Math.sin(orbit.phi) * orbit.radius;
-    const y = ty + Math.cos(orbit.phi) * orbit.radius * 0.72 + 0.12;
-    const z = tz + Math.cos(orbit.theta) * Math.sin(orbit.phi) * orbit.radius;
+    const x = tx + Math.sin(orbit.theta) * Math.sin(orbit.phi) * radius;
+    const y = subjectY + Math.cos(orbit.phi) * radius * 0.55 + 0.2 + lift * 0.2;
+    const z = tz + Math.cos(orbit.theta) * Math.sin(orbit.phi) * radius;
     camera.position.set(x, y, z);
-    camera.lookAt(tx, ty, tz);
+    camera.lookAt(tx, subjectY - lift * 0.62, tz);
   }
 
   Object.assign(orbit, targetOrbit);
@@ -341,6 +405,7 @@ export function createControls({
     setMode,
     getMode,
     setCameraPreset,
+    setDrawerLift,
     pointerNDC,
     updateCamera,
     orbit,
