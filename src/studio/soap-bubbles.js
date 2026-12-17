@@ -34,22 +34,19 @@ export function createSoapBubbles(scene, opts = {}) {
   function spawnBubble(scale, near) {
     if (bubbles.length >= BUBBLE_MAX) return null;
 
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: '#e8f8ff',
-      roughness: 0.12,
+    // Soft translucent spheres (Standard stays reliable across WebGL paths)
+    const hue = 0.52 + Math.random() * 0.12;
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color().setHSL(hue, 0.35, 0.85),
+      roughness: 0.18,
       metalness: 0.05,
-      transmission: 0.85,
-      thickness: 0.35,
-      ior: 1.25,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.28 + Math.random() * 0.16,
       depthWrite: false,
       side: THREE.DoubleSide,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.2,
+      emissive: new THREE.Color().setHSL(hue, 0.4, 0.55),
+      emissiveIntensity: 0.18,
     });
-    // Fallback-friendly: MeshPhysicalMaterial may ignore transmission in some paths
-    mat.opacity = 0.38 + Math.random() * 0.18;
 
     const mesh = new THREE.Mesh(sharedGeo, mat);
     mesh.name = 'soapBubble';
@@ -111,7 +108,7 @@ export function createSoapBubbles(scene, opts = {}) {
         b.life -= dt * 3.5;
         const s = Math.max(0.001, b.baseScale * Math.max(0, b.life));
         b.mesh.scale.setScalar(s);
-        /** @type {THREE.MeshPhysicalMaterial} */ (b.mesh.material).opacity = Math.max(0, b.life) * 0.4;
+        /** @type {THREE.MeshStandardMaterial} */ (b.mesh.material).opacity = Math.max(0, b.life) * 0.35;
         if (b.life <= 0) {
           root.remove(b.mesh);
           b.mesh.material.dispose();
@@ -142,8 +139,8 @@ export function createSoapBubbles(scene, opts = {}) {
       if (b.mesh.position.y < STAGE_Y_MIN) b.vel.y = Math.abs(b.vel.y) * 0.5 + 0.02;
 
       // Soft iridescent shimmer
-      const pulse = 0.34 + Math.sin(time * 2.2 + b.phase) * 0.08;
-      /** @type {THREE.MeshPhysicalMaterial} */ (b.mesh.material).opacity = pulse;
+      const pulse = 0.26 + Math.sin(time * 2.2 + b.phase) * 0.08;
+      /** @type {THREE.MeshStandardMaterial} */ (b.mesh.material).opacity = pulse;
       const shimmer = 1 + Math.sin(time * 1.6 + b.phase) * 0.06;
       b.mesh.scale.setScalar(b.baseScale * shimmer);
     }

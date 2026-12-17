@@ -75,8 +75,8 @@ describe('sprint 10 accessories', () => {
     try {
       const def = getAccessoryDef('acc-wings');
       const mesh = def.build(new THREE.Color('#a8d8ff'), 'silk');
-      expect(mesh.position.z).toBeGreaterThanOrEqual(0.03);
-      expect(mesh.position.z).toBeLessThanOrEqual(0.06);
+      expect(mesh.position.z).toBeGreaterThanOrEqual(0.02);
+      expect(mesh.position.z).toBeLessThanOrEqual(0.05);
     } finally {
       if (proto && prev) proto.getContext = prev;
     }

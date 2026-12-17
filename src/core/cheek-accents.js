@@ -70,8 +70,8 @@ function buildFreckleCheek(color, side) {
     d.renderOrder = 40;
     g.add(d);
   }
-  // Place on cheek: ±X, slightly below eye line, slight +Z on face
-  g.position.set(side * 0.068, -0.01, 0.105);
+  // Place on cheek: ±X, slightly below eye line, +Z toward face front
+  g.position.set(side * 0.055, 0.008, 0.098);
   return g;
 }
 
@@ -129,8 +129,8 @@ function buildStickerCheek(kind, color, side) {
   mesh.rotation.set(-0.08, side * 0.22, side * (kind === 'heart' ? 0.12 : -0.08));
   g.add(mesh);
 
-  g.position.set(side * 0.072, kind === 'star' ? -0.002 : -0.008, 0.108);
-  g.scale.setScalar(kind === 'star' ? 0.95 : 1.05);
+  g.position.set(side * 0.058, kind === 'star' ? 0.006 : 0.002, 0.1);
+  g.scale.setScalar(kind === 'star' ? 0.85 : 0.9);
   return g;
 }
 

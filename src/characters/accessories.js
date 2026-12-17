@@ -291,15 +291,15 @@ function wings(color, finish) {
     if (side < 0) pane.scale.x = -1;
     pane.position.set(side * 0.11, -0.01, 0);
     wing.add(pane);
-    // UpperChest +Z = camera-away back. Keep root snug (~0.04m) to eliminate floating gap.
-    wing.position.set(side * 0.03, 0.02, 0.26);
+    // UpperChest +Z = camera-away back. Keep panes snug so 3/4 views show no floating gap.
+    wing.position.set(side * 0.028, 0.02, 0.2);
     wing.rotation.y = side * -0.08;
     wing.rotation.z = side * -0.06;
     wing.rotation.x = 0.15;
     g.add(wing);
   }
-  // Shoulder-blade height — tight to upper back
-  g.position.set(0, 0.02, 0.04);
+  // Shoulder-blade height — root pulled tight (~0.03m) to the upper back
+  g.position.set(0, 0.02, 0.03);
   g.scale.setScalar(0.92);
   return g;
 }
@@ -449,10 +449,10 @@ function backSilkBow(color, finish) {
   const tailL = satinRibbonTail(m, -1);
   const tailR = satinRibbonTail(m, 1);
   g.add(left, right, knot, wrap, tailL, tailR);
-  // Spine at dress sash / waistband — +Z is camera-away back
-  g.position.set(0, 0.02, 0.14);
+  // Chest bone, offset down to dress sash / true waist — +Z is camera-away back
+  g.position.set(0, -0.08, 0.12);
   g.rotation.y = 0;
-  g.scale.setScalar(1.15);
+  g.scale.setScalar(1.12);
   return g;
 }
 
@@ -559,34 +559,35 @@ function plushRibbonEars(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-plush-ears';
   const band = new THREE.Mesh(
-    new THREE.TorusGeometry(0.082, 0.005, 8, 32, Math.PI * 1.15),
+    new THREE.TorusGeometry(0.088, 0.006, 8, 32, Math.PI * 1.2),
     mat(color.clone().multiplyScalar(0.85), finish),
   );
-  band.rotation.x = Math.PI / 2.2;
-  band.position.set(0, 0.1, 0.01);
+  band.rotation.x = Math.PI / 2.15;
+  band.position.set(0, 0.12, 0.005);
   g.add(band);
   const outer = mat(color, finish);
   const inner = mat(new THREE.Color('#f2c4bc'), 'silk');
   for (const side of [-1, 1]) {
     const ear = new THREE.Group();
-    const shell = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.07, 6), outer);
-    shell.rotation.x = -0.18;
-    const fluff = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.042, 6), inner);
-    fluff.position.set(0, -0.006, 0.008);
+    const shell = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.085, 7), outer);
+    shell.rotation.x = -0.22;
+    const fluff = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.05, 6), inner);
+    fluff.position.set(0, -0.008, 0.01);
     fluff.scale.set(0.9, 0.88, 0.72);
     ear.add(shell, fluff);
-    ear.position.set(side * 0.07, 0.145, -0.005);
-    ear.rotation.z = side * -0.28;
-    ear.rotation.y = side * 0.1;
+    // Sit clearly above the crown so hair doesn't bury them
+    ear.position.set(side * 0.078, 0.175, -0.015);
+    ear.rotation.z = side * -0.32;
+    ear.rotation.y = side * 0.12;
     g.add(ear);
   }
   const bell = new THREE.Mesh(
-    new THREE.SphereGeometry(0.009, 10, 8),
+    new THREE.SphereGeometry(0.01, 10, 8),
     mat(new THREE.Color('#e0c35a'), 'metallic', { emissive: '#fff0a0', emissiveIntensity: 0.35 }),
   );
-  bell.position.set(0.02, 0.09, 0.06);
-  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.003, 6, 6), mat(new THREE.Color('#c8a050'), 'metallic'));
-  clapper.position.set(0.02, 0.078, 0.06);
+  bell.position.set(0.025, 0.11, 0.055);
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 6, 6), mat(new THREE.Color('#c8a050'), 'metallic'));
+  clapper.position.set(0.025, 0.096, 0.055);
   g.add(bell, clapper);
   return g;
 }
@@ -634,12 +635,12 @@ export const ACCESSORY_DEFS = [
   { id: 'acc-wand', name: 'Star Wand', bone: BONE.RightHand, build: wand },
   { id: 'acc-capelet', name: 'Capelet', bone: BONE.Chest, build: capelet },
   { id: 'acc-pearl-necklace', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
-  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.Spine, build: backSilkBow },
+  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.Chest, build: backSilkBow },
   { id: 'acc-orbit-stars', name: 'Orbiting Star Charms', bone: BONE.UpperChest, build: orbitStars },
   { id: 'acc-star-lantern', name: 'Starlight Lantern Familiar', bone: BONE.UpperChest, build: starlightLantern },
   // Legacy aliases (migrate UFO shawl/sash → new luxury pieces)
   { id: 'acc-shawl', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
-  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.Spine, build: backSilkBow },
+  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.Chest, build: backSilkBow },
   { id: 'acc-scarf', name: 'Scarf', bone: BONE.Neck, build: scarf },
   { id: 'acc-earrings', name: 'Drop Earrings', bone: BONE.Head, build: earrings },
 ];
