@@ -10,7 +10,10 @@ import { POSES } from '../core/poses.js';
 import { EMOTES } from '../core/emotes.js';
 import { EXPRESSION_PILLS } from '../core/expressions.js';
 import { BACKDROPS } from '../studio/scene.js';
+import { TRIO_FORMATIONS } from '../studio/trio-stage.js';
+import { PHOTO_FRAMES } from '../studio/photo-frame.js';
 import { moodLabel } from '../core/mood.js';
+import { hideReactionToast } from './reaction-toast.js';
 
 /**
  * @param {object} api
@@ -40,6 +43,7 @@ export function createHUD(api) {
   const lowgStudioToggle = document.getElementById('lowg-studio-toggle');
   const fabricShimmerToggle = document.getElementById('fabric-shimmer-toggle');
   const autoShowcaseToggle = document.getElementById('auto-showcase-toggle');
+  const vignetteToggle = document.getElementById('vignette-toggle');
   const hairSheenSlider = document.getElementById('hair-sheen-slider');
   const eyeSparkleSlider = document.getElementById('eye-sparkle-slider');
   const themeList = document.getElementById('theme-list');
@@ -48,6 +52,7 @@ export function createHUD(api) {
   const emoteList = document.getElementById('emote-list');
   const freezeBtn = document.getElementById('btn-freeze');
   const photoFreezeBtn = document.getElementById('btn-photo-freeze');
+  const trioFormationsEl = document.getElementById('trio-formations');
 
   let activeTab = 'characters';
   let recolorChannel = 'hair';
@@ -103,8 +108,42 @@ export function createHUD(api) {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.stage-btn').forEach((b) => b.classList.toggle('active', b === btn));
       api.setStageMode?.(btn.dataset.stage);
+      syncTrioFormations();
     });
   });
+
+  document.querySelectorAll('.formation-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      api.setTrioFormation?.(btn.dataset.formation);
+      syncTrioFormations();
+    });
+  });
+
+  function syncTrioFormations() {
+    const trio = (api.getStageMode?.() ?? 'solo') === 'trio';
+    trioFormationsEl?.classList.toggle('hidden', !trio);
+    const active = api.getTrioFormation?.() ?? 'classic';
+    document.querySelectorAll('.formation-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.formation === active);
+    });
+    void TRIO_FORMATIONS;
+  }
+
+  document.querySelectorAll('.photo-frame-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      api.setPhotoFrame?.(btn.dataset.frame);
+      syncPhotoFrames();
+    });
+  });
+
+  function syncPhotoFrames() {
+    const active = api.getPhotoFrame?.() ?? 'full';
+    document.querySelectorAll('.photo-frame-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.frame === active);
+    });
+    document.getElementById('app')?.setAttribute('data-photo-frame', active);
+    void PHOTO_FRAMES;
+  }
 
   document.getElementById('btn-hide-hud').addEventListener('click', () => {
     hud.classList.add('hidden');
@@ -160,8 +199,10 @@ export function createHUD(api) {
     document.getElementById('app')?.classList.toggle('photo-mode', on);
     document.getElementById('photo-exit')?.classList.toggle('hidden', !on);
     if (on) {
+      hideReactionToast();
       hud.classList.add('hidden');
       document.getElementById('btn-show-hud')?.classList.add('hidden');
+      syncPhotoFrames();
     } else {
       hud.classList.remove('hidden');
       if (frozen) setFrozen(false);
@@ -210,6 +251,7 @@ export function createHUD(api) {
     (on) => api.setFabricShimmer?.(on),
   );
   bindPill(autoShowcaseToggle, () => Boolean(api.getAutoShowcase?.()), (on) => api.setAutoShowcase?.(on));
+  bindPill(vignetteToggle, () => Boolean(api.getStudioVignette?.()), (on) => api.setStudioVignette?.(on));
 
   hairSheenSlider?.addEventListener('input', () => {
     api.setHairSheen?.(Number(hairSheenSlider.value) / 100);
@@ -526,6 +568,7 @@ export function createHUD(api) {
   syncPill(lowgStudioToggle, Boolean(api.getLowG?.()));
   syncPill(fabricShimmerToggle, Boolean(api.getOutfit?.()?.fabricShimmer));
   syncPill(autoShowcaseToggle, Boolean(api.getAutoShowcase?.()));
+  syncPill(vignetteToggle, Boolean(api.getStudioVignette?.()));
   if (hairSheenSlider && document.activeElement !== hairSheenSlider) {
     hairSheenSlider.value = String(Math.round((api.getOutfit?.()?.hairSheen ?? 0.45) * 100));
   }
@@ -535,6 +578,8 @@ export function createHUD(api) {
   document.querySelectorAll('.stage-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.stage === (api.getStageMode?.() ?? 'solo'));
   });
+  syncTrioFormations();
+  syncPhotoFrames();
   syncLookHistoryButtons();
   syncFineTuneSliders();
   syncFreezeButtons();
@@ -566,6 +611,7 @@ export function createHUD(api) {
       syncPill(lowgStudioToggle, Boolean(api.getLowG?.()));
       syncPill(fabricShimmerToggle, Boolean(api.getOutfit?.()?.fabricShimmer));
       syncPill(autoShowcaseToggle, Boolean(api.getAutoShowcase?.()));
+      syncPill(vignetteToggle, Boolean(api.getStudioVignette?.()));
       if (hairSheenSlider && document.activeElement !== hairSheenSlider) {
         hairSheenSlider.value = String(Math.round((api.getOutfit?.()?.hairSheen ?? 0.45) * 100));
       }
@@ -575,6 +621,8 @@ export function createHUD(api) {
       document.querySelectorAll('.stage-btn').forEach((b) => {
         b.classList.toggle('active', b.dataset.stage === (api.getStageMode?.() ?? 'solo'));
       });
+      syncTrioFormations();
+      syncPhotoFrames();
       syncLookHistoryButtons();
       syncFineTuneSliders();
       frozen = Boolean(api.getFrozen?.());

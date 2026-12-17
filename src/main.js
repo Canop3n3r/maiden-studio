@@ -9,8 +9,11 @@ import {
   pedestalScaleFor,
   actionStagger,
   trioCameraBias,
+  normalizeFormation,
 } from './studio/trio-stage.js';
 import { createAutoShowcaseState, stepAutoShowcase } from './studio/auto-showcase.js';
+import { cropCanvasToDataUrl, normalizePhotoFrame } from './studio/photo-frame.js';
+import { showReactionToast, hideReactionToast, reactionToastMessage } from './ui/reaction-toast.js';
 import {
   createCharacterFromVRM,
   updateCharacter,
@@ -85,6 +88,11 @@ let lowG = Boolean(saveData.lowG);
 let frozen = false;
 /** @type {'solo'|'trio'} */
 let stageMode = 'solo';
+/** @type {'classic'|'v-stage'|'huddle'} */
+let trioFormation = 'classic';
+/** @type {'full'|'portrait'|'square'} */
+let photoFrame = 'full';
+let studioVignette = false;
 /** @type {ReturnType<typeof createHUD> | null} */
 let hud = null;
 /** @type {ReturnType<typeof createControls> | null} */
@@ -156,6 +164,9 @@ function runQuickAction(kind) {
     const kindPetals = studio.backdropId === 'starlight' ? 'stars' : 'petals';
     fx.startPetalShower(5, kindPetals);
   }
+  if (kind === 'headpat' || kind === 'cheek' || kind === 'tickle' || kind === 'hop') {
+    toastFor(activeId, kind === 'headpat' ? 'hair' : kind === 'cheek' ? 'face' : kind === 'tickle' ? 'waist' : '', '');
+  }
 
   for (const id of targets) {
     const delay = (delays[id] ?? 0) * 1000;
@@ -176,7 +187,7 @@ function runQuickAction(kind) {
 }
 
 function applyStageLayout(immediate = true) {
-  const layout = stageLayoutFor(stageMode, activeId);
+  const layout = stageLayoutFor(stageMode, activeId, trioFormation);
   for (const id of CHARACTER_IDS) {
     const c = characters[id];
     if (!c) continue;
@@ -197,9 +208,21 @@ function applyStageLayout(immediate = true) {
       resetSpringBones(c);
     }
   }
-  studio.setPedestalScale(pedestalScaleFor(stageMode));
-  controls?.setTrioCameraBias(trioCameraBias(stageMode));
+  studio.setPedestalScale(pedestalScaleFor(stageMode, trioFormation));
+  controls?.setTrioCameraBias(trioCameraBias(stageMode, trioFormation));
   applyCameraPreset(cameraPreset, true);
+}
+
+function setTrioFormation(id) {
+  trioFormation = normalizeFormation(id);
+  if (stageMode === 'trio') applyStageLayout(true);
+  hud?.refresh();
+}
+
+function toastFor(characterId, zone, expr) {
+  showReactionToast(reactionToastMessage(characterId, zone, expr), {
+    photoMode: Boolean(hud?.isPhotoMode?.()),
+  });
 }
 
 function commitLook(outfit) {
@@ -299,11 +322,12 @@ async function boot() {
       hud?.setMood(characters[activeId].mood.value);
       syncSaveCharacter();
     },
-    onPokeFx: (zone, point, _expr, meta) => {
+    onPokeFx: (zone, point, expr, meta) => {
       if (meta?.stroke) {
         fx.floatHeartsAt(point, 3 + Math.floor((meta.warmth ?? 0) * 4));
-        fx.burstAt(point, '#ffe0b0', 6);
+        fx.burstAt(point, '#ffe0b0', meta.sparkleTrail ? 10 : 6);
         audio.play('headpat');
+        if ((meta.warmth ?? 0) > 0.35) toastFor(activeId, zone, 'happy');
         return;
       }
       const color = zone === 'hair' || zone === 'head' ? '#ffe0b0' : '#ffc0d0';
@@ -311,6 +335,7 @@ async function boot() {
       if (zone === 'hair' || zone === 'head') audio.play('headpat');
       else if (zone === 'face') audio.play('poke');
       else audio.play('tickle');
+      toastFor(activeId, zone, expr);
     },
     onModeChange: (mode) => {
       gizmos.sync(characters[activeId]?.vrm, mode === 'move', null, studio.camera);
@@ -341,6 +366,20 @@ async function boot() {
     getSavedLooks: () => savedLooks.load(),
     getStageMode: () => stageMode,
     setStageMode,
+    getTrioFormation: () => trioFormation,
+    setTrioFormation,
+    getPhotoFrame: () => photoFrame,
+    setPhotoFrame: (id) => {
+      photoFrame = normalizePhotoFrame(id);
+      document.getElementById('app')?.setAttribute('data-photo-frame', photoFrame);
+      hud?.refresh();
+    },
+    getStudioVignette: () => studioVignette,
+    setStudioVignette: (on) => {
+      studioVignette = Boolean(on);
+      document.getElementById('app')?.classList.toggle('studio-vignette', studioVignette);
+      hud?.refresh();
+    },
     getAutoShowcase: () => autoShowcase.enabled,
     setAutoShowcase: (on) => {
       autoShowcase.enabled = Boolean(on);
@@ -519,11 +558,12 @@ async function boot() {
     downloadPhoto: () => {
       const wasPhoto = hud?.isPhotoMode?.();
       hud?.setPhotoMode?.(true);
+      hideReactionToast();
       requestAnimationFrame(() => {
         studio.renderer.render(studio.scene, studio.camera);
         const a = document.createElement('a');
-        a.href = canvas.toDataURL('image/png');
-        a.download = `maiden-${activeId}-${Date.now()}.png`;
+        a.href = cropCanvasToDataUrl(canvas, photoFrame);
+        a.download = `maiden-${activeId}-${photoFrame}-${Date.now()}.png`;
         a.click();
         if (!wasPhoto) hud?.setPhotoMode?.(false);
       });
@@ -581,7 +621,7 @@ async function boot() {
     }
 
     if (autoShowcase.enabled && controls) {
-      const bias = trioCameraBias(stageMode);
+      const bias = trioCameraBias(stageMode, trioFormation);
       const step = stepAutoShowcase(autoShowcase, dt, {
         baseRadius: (cameraPreset === 'face' ? 1.2 : cameraPreset === 'upper' ? 2.4 : 4.2) * bias.radiusMul,
         baseLookHeight: (cameraPreset === 'face' ? 1.52 : cameraPreset === 'upper' ? 1.3 : 0.95) + bias.lookHeightAdd,
@@ -700,6 +740,20 @@ async function boot() {
     setMode: (m) => controls?.setMode(m),
     setStageMode,
     getStageMode: () => stageMode,
+    setTrioFormation,
+    getTrioFormation: () => trioFormation,
+    setPhotoFrame: (id) => {
+      photoFrame = normalizePhotoFrame(id);
+      document.getElementById('app')?.setAttribute('data-photo-frame', photoFrame);
+      hud?.refresh();
+    },
+    getPhotoFrame: () => photoFrame,
+    setStudioVignette: (on) => {
+      studioVignette = Boolean(on);
+      document.getElementById('app')?.classList.toggle('studio-vignette', studioVignette);
+      hud?.refresh();
+    },
+    getStudioVignette: () => studioVignette,
     setAutoShowcase: (on) => {
       autoShowcase.enabled = Boolean(on);
       hud?.refresh();

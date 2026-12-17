@@ -261,33 +261,47 @@ function wings(color, finish) {
   g.name = 'acc-wings';
   g.userData.flutter = true;
   const tex = makeWingTexture(color);
+  // Cutout (opaque path) — MToon body materials don't always write depth for transparent
+  // queues, so alphaTest without transparent keeps wings strictly behind the silhouette.
   const m = new THREE.MeshStandardMaterial({
     map: tex,
-    transparent: true,
-    opacity: 0.82,
+    transparent: false,
+    opacity: 1,
+    alphaTest: 0.42,
     side: THREE.DoubleSide,
-    depthWrite: false,
-    roughness: 0.35,
-    metalness: 0.08,
+    depthTest: true,
+    depthWrite: true,
+    roughness: 0.4,
+    metalness: 0.05,
     emissive: new THREE.Color('#e8e0ff'),
-    emissiveIntensity: 0.22,
+    emissiveIntensity: 0.14,
     color: new THREE.Color('#ffffff'),
   });
   void finish;
   for (const side of [-1, 1]) {
     const wing = new THREE.Group();
     wing.userData.flutterSide = side;
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.42), m.clone());
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.3), m.clone());
     pane.material.map = tex;
+    pane.material.transparent = false;
+    pane.material.depthTest = true;
+    pane.material.depthWrite = true;
+    pane.material.alphaTest = 0.42;
+    pane.renderOrder = 0;
     if (side < 0) pane.scale.x = -1;
+    pane.position.set(side * 0.11, -0.01, 0);
     wing.add(pane);
-    wing.position.set(side * 0.1, 0.08, -0.14);
-    wing.rotation.y = side * 0.65;
-    wing.rotation.z = side * -0.22;
-    wing.rotation.x = -0.08;
+    // Empirically, UpperChest/Chest +Z is the camera-away back for these VRM samples
+    // (scene root yaw=PI). Keep wings on that back plane with tiny side flare only.
+    wing.position.set(side * 0.03, 0.02, 0.32);
+    wing.rotation.y = side * -0.08;
+    wing.rotation.z = side * -0.06;
+    wing.rotation.x = 0.15;
     g.add(wing);
   }
-  g.scale.setScalar(1.35);
+  // Shoulder-blade height on UpperChest
+  g.position.set(0, 0.02, 0.06);
+  g.scale.setScalar(0.92);
   return g;
 }
 
@@ -318,65 +332,77 @@ function wand(color, finish) {
   return g;
 }
 
-/** Delicate pearl & crystal necklace — curved beads on the neck, zero saucer. */
+/** Delicate pearl & crystal necklace — collarbone hug, distinct beads + center crystal. */
 function pearlNecklace(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-pearl-necklace';
   const pearl = mat(new THREE.Color('#f8f4f0'), 'silk', {
     emissive: '#fff8f0',
-    emissiveIntensity: 0.12,
+    emissiveIntensity: 0.14,
   });
   const crystal = mat(color, finish === 'matte' ? 'metallic' : finish, {
     emissive: '#fff0c8',
-    emissiveIntensity: 0.35,
+    emissiveIntensity: 0.42,
   });
-  const n = 14;
+  // Tight front collar near neck base / collarbone (normalized +Z ≈ face-forward)
+  const n = 13;
+  const r = 0.04;
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
-    const a = -0.95 + t * 1.9; // front collar arc only
+    const a = -0.7 + t * 1.4;
+    const mid = i === Math.floor(n / 2);
+    const accent = mid || i % 4 === 2;
     const bead = new THREE.Mesh(
-      new THREE.SphereGeometry(i % 4 === 2 ? 0.007 : 0.005, 10, 8),
-      i % 4 === 2 ? crystal : pearl,
+      new THREE.SphereGeometry(mid ? 0.006 : accent ? 0.0045 : 0.0038, 10, 8),
+      accent ? crystal : pearl,
     );
-    bead.position.set(Math.sin(a) * 0.055, 0.02 + Math.cos(a) * 0.012 - 0.02, 0.035 + Math.cos(a) * 0.02);
+    bead.position.set(
+      Math.sin(a) * r,
+      -0.04 + Math.cos(a) * 0.006,
+      0.03 + Math.cos(a) * 0.012,
+    );
     g.add(bead);
   }
-  // Center crystal drop
-  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.01, 0), crystal);
-  drop.position.set(0, -0.015, 0.055);
-  g.add(drop);
-  g.position.set(0, -0.01, 0);
+  // Distinct center crystal pendant
+  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.008, 0), crystal);
+  drop.position.set(0, -0.055, 0.042);
+  drop.rotation.z = Math.PI / 4;
+  const bail = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 8, 6), pearl);
+  bail.position.set(0, -0.046, 0.038);
+  g.add(bail, drop);
+  g.position.set(0, -0.028, 0.008);
   return g;
 }
 
-/** Neatly sculpted silk bow with soft angled tails at the lower back. */
+/** Neatly sculpted silk bow with soft angled tails — outside the mid/lower back. */
 function backSilkBow(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-back-bow';
   const m = mat(color, finish);
   const mDark = mat(color.clone().multiplyScalar(0.82), finish);
-  const left = ribbonLoop(m, 1.35, 0.95, 0.55);
-  left.position.set(-0.035, 0.02, 0);
+  const left = ribbonLoop(m, 1.55, 1.05, 0.65);
+  left.position.set(-0.04, 0.012, 0);
   left.rotation.z = 0.35;
-  left.rotation.y = 0.2;
-  const right = ribbonLoop(m, 1.35, 0.95, 0.55);
-  right.position.set(0.035, 0.02, 0);
+  left.rotation.y = 0.12;
+  const right = ribbonLoop(m, 1.55, 1.05, 0.65);
+  right.position.set(0.04, 0.012, 0);
   right.rotation.z = -0.35;
-  right.rotation.y = -0.2;
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), mDark);
-  knot.scale.set(1.1, 0.85, 0.9);
-  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.006), m);
-  tailL.position.set(-0.03, -0.09, 0.01);
-  tailL.rotation.z = 0.35;
-  tailL.rotation.x = 0.15;
-  const tailR = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.18, 0.006), m);
-  tailR.position.set(0.035, -0.1, 0.01);
-  tailR.rotation.z = -0.28;
-  tailR.rotation.x = 0.12;
+  right.rotation.y = -0.12;
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), mDark);
+  knot.scale.set(1.2, 0.85, 1.0);
+  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.18, 0.008), m);
+  tailL.position.set(-0.034, -0.11, 0.01);
+  tailL.rotation.z = 0.32;
+  tailL.rotation.x = 0.1;
+  const tailR = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.2, 0.008), m);
+  tailR.position.set(0.04, -0.12, 0.01);
+  tailR.rotation.z = -0.26;
+  tailR.rotation.x = 0.08;
   g.add(left, right, knot, tailL, tailR);
-  // Lower back / hips, facing rearward
-  g.position.set(0, 0.05, -0.08);
-  g.rotation.y = Math.PI;
+  // Lower-back / waist on Chest — clear of fabric, readable in 180° Back view
+  g.position.set(0, -0.28, 0.3);
+  g.rotation.y = 0;
+  g.scale.setScalar(1.55);
   return g;
 }
 
@@ -458,11 +484,11 @@ export const ACCESSORY_DEFS = [
   { id: 'acc-wand', name: 'Star Wand', bone: BONE.RightHand, build: wand },
   { id: 'acc-capelet', name: 'Capelet', bone: BONE.Chest, build: capelet },
   { id: 'acc-pearl-necklace', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
-  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.Hips, build: backSilkBow },
+  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.Chest, build: backSilkBow },
   { id: 'acc-orbit-stars', name: 'Orbiting Star Charms', bone: BONE.UpperChest, build: orbitStars },
   // Legacy aliases (migrate UFO shawl/sash → new luxury pieces)
   { id: 'acc-shawl', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
-  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.Hips, build: backSilkBow },
+  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.Chest, build: backSilkBow },
   { id: 'acc-scarf', name: 'Scarf', bone: BONE.Neck, build: scarf },
   { id: 'acc-earrings', name: 'Drop Earrings', bone: BONE.Head, build: earrings },
 ];
@@ -480,9 +506,9 @@ export function updateAccessoryMotion(vrm, dt, time) {
       for (const child of obj.children) {
         if (child.userData?.flutterSide == null) continue;
         const side = child.userData.flutterSide;
-        const flap = Math.sin(time * 2.4 + side) * 0.12;
-        child.rotation.y = side * (0.65 + flap);
-        child.rotation.z = side * (-0.22 + flap * 0.35);
+        const flap = Math.sin(time * 2.4 + side) * 0.05;
+        child.rotation.y = side * (-0.1 + flap);
+        child.rotation.z = side * (-0.08 + flap * 0.2);
       }
     }
     if (obj.userData?.orbitStars) {
@@ -540,10 +566,11 @@ function attachOne(vrm, accessoryId, hex = '#c45c5c', finish = 'silk', slot = ''
   if (!node && boneName === BONE.UpperChest) {
     node = vrm.humanoid.getNormalizedBoneNode(BONE.Chest);
   }
-  if (!node && boneName === BONE.Hips) {
+  if (!node && (boneName === BONE.Hips || boneName === BONE.Spine)) {
     node =
+      vrm.humanoid.getNormalizedBoneNode(BONE.Spine) ??
       vrm.humanoid.getNormalizedBoneNode(BONE.Hips) ??
-      vrm.humanoid.getNormalizedBoneNode(BONE.Spine);
+      vrm.humanoid.getNormalizedBoneNode(BONE.Chest);
   }
   if (!node && boneName === BONE.RightHand) {
     node =

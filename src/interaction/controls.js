@@ -263,7 +263,14 @@ export function createControls({
         dragKind = 'cheek';
         startPullCharacter(character, hit.point, now, 'face', inferSide(hit, character));
         onMoodChange?.();
-      } else if (PULL_ZONES.has(zone) && (zone === 'hand' || zone === 'arm' || zone === 'shoulder' || zone === 'skirt')) {
+      } else if (zone === 'shoulder' || zone === 'hand' || zone === 'arm') {
+        // Tap reactions (glance / hand lift); drag past threshold upgrades to pull
+        const side = inferSide(hit, character);
+        dragKind = zone === 'shoulder' ? 'shoulder-tap' : 'hand-tap';
+        const expr = pokeCharacter(character, zone, now, hit.point, { side });
+        onPokeFx?.(zone, hit.point, expr, { side, tap: true });
+        onMoodChange?.();
+      } else if (PULL_ZONES.has(zone) && zone === 'skirt') {
         dragKind = 'pull';
         const side = inferSide(hit, character);
         startPullCharacter(character, hit.point, now, zone, side);
@@ -303,9 +310,22 @@ export function createControls({
         if (strokeHeartTimer <= 0) {
           const head = character.group.position.clone();
           head.y = 1.5;
-          onPokeFx?.('hair', head, 'happy', { stroke: true, warmth });
+          onPokeFx?.('hair', head, 'happy', { stroke: true, warmth, sparkleTrail: true });
           strokeHeartTimer = 0.28;
         }
+      }
+      return;
+    }
+
+    if (dragKind === 'shoulder-tap' || dragKind === 'hand-tap') {
+      const total = Math.hypot(e.clientX - downX, e.clientY - downY);
+      if (total > 14) {
+        const zone = dragKind === 'shoulder-tap' ? 'shoulder' : 'hand';
+        const side = e.clientX >= downX ? 'right' : 'left';
+        dragKind = 'pull';
+        const y = zone === 'shoulder' ? 1.25 : 1.05;
+        startPullCharacter(character, worldFromPointer(y), performance.now() / 1000, zone, side);
+        onMoodChange?.();
       }
       return;
     }

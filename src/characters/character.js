@@ -137,6 +137,11 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     idlePhase: Math.random() * Math.PI * 2,
     microTiltUntil: 0,
     microTiltDir: 0,
+    quirkUntil: 0,
+    quirkKind: '',
+    handLiftL: createSpring1D({ stiffness: 110, damping: 14 }),
+    handLiftR: createSpring1D({ stiffness: 110, damping: 14 }),
+    shoulderGlance: createSpring1D({ stiffness: 90, damping: 12 }),
     frozen: false,
     fireflyTrack: null,
     fireflyNearUntil: 0,
@@ -258,6 +263,12 @@ export function strokeCharacter(character, now, amount = 0.08) {
   character.strokeCooldown = 0.45;
   character.blushBoost = Math.min(1, character.blushBoost + amount * 0.9);
   character.headTilt = impulse1D(character.headTilt, 0.35 * (Math.random() > 0.5 ? 1 : -1));
+  // Soft hair comb — nudge spring bones gently downward/outward
+  const head = character.vrm?.humanoid?.getNormalizedBoneNode(VRMHumanBoneName.Head);
+  if (head) {
+    head.rotation.x += 0.012 * amount;
+    head.rotation.z += (Math.random() - 0.5) * 0.02 * amount;
+  }
   const warmth = character.strokeWarmth;
   const expr = warmth > 0.65 ? 'happy' : warmth > 0.35 ? 'amused' : 'relaxed';
   character.expression = triggerExpression(character.expression, expr, now, 1.2);
@@ -406,6 +417,25 @@ export function updateCharacter(character, dt, ctx = {}) {
   if (now < character.microTiltUntil) {
     const fade = Math.min(1, (character.microTiltUntil - now) / 0.5);
     joints.head = addJoint(joints.head, { z: character.microTiltDir * fade, y: character.microTiltDir * 0.4 * fade });
+  }
+
+  // Distinct living idle quirks per personality
+  applyIdleQuirk(character, joints, now, dt);
+
+  character.handLiftL = stepSpring1D(character.handLiftL, dt);
+  character.handLiftR = stepSpring1D(character.handLiftR, dt);
+  character.shoulderGlance = stepSpring1D(character.shoulderGlance, dt);
+  if (Math.abs(character.handLiftL.pos) > 0.001) {
+    joints.l_upperArm = addJoint(joints.l_upperArm, { x: -character.handLiftL.pos * 0.55, z: character.handLiftL.pos * 0.2 });
+    joints.l_lowerArm = addJoint(joints.l_lowerArm, { x: -character.handLiftL.pos * 0.35 });
+  }
+  if (Math.abs(character.handLiftR.pos) > 0.001) {
+    joints.r_upperArm = addJoint(joints.r_upperArm, { x: -character.handLiftR.pos * 0.55, z: -character.handLiftR.pos * 0.2 });
+    joints.r_lowerArm = addJoint(joints.r_lowerArm, { x: -character.handLiftR.pos * 0.35 });
+  }
+  if (Math.abs(character.shoulderGlance.pos) > 0.001) {
+    joints.head = addJoint(joints.head, { y: character.shoulderGlance.pos * 0.55 });
+    joints.neck = addJoint(joints.neck, { y: character.shoulderGlance.pos * 0.35 });
   }
 
   // Wind → spring bones + soft lean
@@ -643,17 +673,94 @@ function addJoint(base, extra) {
 }
 
 /**
+ * Personality-layered idle quirks (smooth with breath / blink / gaze).
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {import('../core/poses.js').PoseJoints} joints
+ * @param {number} now
+ * @param {number} dt
+ */
+function applyIdleQuirk(character, joints, now, dt) {
+  const quirk = character.personality?.idle?.quirk || character.id;
+  if (now > character.quirkUntil && Math.random() < dt * 0.12) {
+    character.quirkUntil = now + 2.2 + Math.random() * 2.8;
+    character.quirkKind =
+      quirk === 'clara'
+        ? Math.random() > 0.45
+          ? 'tilt-smile'
+          : 'weight'
+        : quirk === 'sera'
+          ? Math.random() > 0.5
+            ? 'chin'
+            : 'gaze'
+          : Math.random() > 0.4
+            ? 'glance'
+            : 'sway';
+  }
+  if (now >= character.quirkUntil) return;
+  const life = Math.min(1, (character.quirkUntil - now) / 0.55);
+  const fade = Math.sin(Math.min(1, 1 - (character.quirkUntil - now - 0.4) / 1.6) * Math.PI) * life;
+  const kind = character.quirkKind;
+  if (quirk === 'clara' || kind === 'tilt-smile' || kind === 'weight') {
+    if (kind === 'tilt-smile') {
+      joints.head = addJoint(joints.head, { z: 0.12 * fade, y: 0.08 * fade });
+      joints.neck = addJoint(joints.neck, { z: 0.05 * fade });
+      if (fade > 0.55) {
+        character.expression = triggerExpression(character.expression, 'happy', now, 0.7);
+      }
+    } else {
+      joints.pelvis = addJoint(joints.pelvis, { y: 0.05 * fade, z: 0.04 * fade });
+      joints.spine = addJoint(joints.spine, { y: 0.03 * fade });
+    }
+  } else if (quirk === 'sera' || kind === 'chin' || kind === 'gaze') {
+    if (kind === 'chin') {
+      joints.head = addJoint(joints.head, { x: -0.08 * fade, y: -0.05 * fade });
+      joints.neck = addJoint(joints.neck, { x: -0.04 * fade });
+      joints.chest = addJoint(joints.chest, { x: 0.03 * fade });
+    } else {
+      const sweep = Math.sin(character.idlePhase * 0.7) * 0.12 * fade;
+      joints.head = addJoint(joints.head, { y: sweep });
+      joints.neck = addJoint(joints.neck, { y: sweep * 0.6 });
+    }
+  } else {
+    if (kind === 'glance') {
+      joints.head = addJoint(joints.head, { y: 0.22 * fade, x: 0.06 * fade });
+      joints.neck = addJoint(joints.neck, { y: 0.12 * fade });
+      character.blushBoost = Math.min(1, character.blushBoost + dt * 0.35 * fade);
+      if (fade > 0.5) {
+        character.expression = triggerExpression(character.expression, 'flustered', now, 0.8);
+      }
+    } else {
+      joints.spine = addJoint(joints.spine, { y: Math.sin(character.idlePhase * 0.9) * 0.04 * fade });
+      joints.pelvis = addJoint(joints.pelvis, { y: Math.sin(character.idlePhase * 0.7) * 0.03 * fade });
+    }
+    // Dreamy blink rhythm — slightly longer closed window
+    if (character.blinkTimer > 0.2 && character.blinkTimer < 0.35 && Math.random() < dt * 2) {
+      character.blinkTimer = 0.18;
+    }
+  }
+}
+
+/**
  * Zone-aware tactile poke / pat / tickle.
  * @param {ReturnType<typeof createCharacterFromVRM>} character
  * @param {string} zone
  * @param {number} now
  * @param {THREE.Vector3} [hitPoint]
+ * @param {{ side?: 'left'|'right' }} [opts]
  */
-export function pokeCharacter(character, zone, now, hitPoint = null) {
+export function pokeCharacter(character, zone, now, hitPoint = null, opts = {}) {
   let z = zone;
   if (hitPoint) {
     z = refineZone(zone, hitPoint, character.group);
   }
+
+  let side = opts.side;
+  if (!side && hitPoint) {
+    const local = hitPoint.clone();
+    character.group.worldToLocal(local);
+    side = local.x >= 0 ? 'right' : 'left';
+  }
+  side = side === 'right' ? 'right' : 'left';
 
   const expr = expressionForPoke(z, character.id);
   character.expression = triggerExpression(character.expression, expr, now, 1.8);
@@ -672,7 +779,26 @@ export function pokeCharacter(character, zone, now, hitPoint = null) {
     character.blushBoost = Math.min(1, character.blushBoost + 0.4);
     character.recoil = impulse1D(character.recoil, 2.2 * strength);
     character.headTilt = impulse1D(character.headTilt, -1.2);
-  } else if (z === 'torso' || z === 'shoulder' || z === 'waist' || z === 'skirt') {
+  } else if (z === 'shoulder') {
+    // Shoulder tap — glance toward that side with curious/surprised micro-expression
+    const glance = side === 'right' ? -1.4 : 1.4;
+    character.shoulderGlance = impulse1D(character.shoulderGlance, glance);
+    character.headTilt = impulse1D(character.headTilt, glance * 0.35);
+    const shoulderExpr =
+      character.id === 'sera' ? 'amused' : character.id === 'lyra' ? 'surprised' : 'happy';
+    character.expression = triggerExpression(character.expression, shoulderExpr, now, 1.3);
+    character.blushBoost = Math.min(1, character.blushBoost + 0.2);
+    character.recoil = impulse1D(character.recoil, 1.2 * strength * (side === 'right' ? 1 : -1));
+  } else if (z === 'hand' || z === 'arm') {
+    // Hand tug — lift/sway that hand with a pleased reaction
+    const lift = side === 'right' ? character.handLiftR : character.handLiftL;
+    if (side === 'right') character.handLiftR = impulse1D(lift, 1.8);
+    else character.handLiftL = impulse1D(lift, 1.8);
+    const handExpr = character.id === 'sera' ? 'amused' : character.id === 'lyra' ? 'flustered' : 'happy';
+    character.expression = triggerExpression(character.expression, handExpr, now, 1.4);
+    character.blushBoost = Math.min(1, character.blushBoost + 0.28);
+    character.recoil = impulse1D(character.recoil, 1.0 * strength);
+  } else if (z === 'torso' || z === 'waist' || z === 'skirt') {
     // Playful flinch / giggle twist
     character.expression = triggerExpression(
       character.expression,
@@ -747,8 +873,17 @@ export function setCharacterPose(character, poseId, now) {
     );
   } else if (poseId === 'stretch') {
     character.expression = triggerExpression(character.expression, 'relaxed', now, 1.0);
-  } else if (poseId === 'cozy') {
+  } else if (poseId === 'cozy' || poseId === 'peace') {
     character.expression = triggerExpression(character.expression, 'happy', now, 1.2);
+  } else if (poseId === 'hands-behind') {
+    character.expression = triggerExpression(
+      character.expression,
+      character.id === 'sera' ? 'amused' : 'relaxed',
+      now,
+      1.1,
+    );
+  } else if (poseId === 'starlight-reach') {
+    character.expression = triggerExpression(character.expression, 'happy', now, 1.3);
   }
 }
 

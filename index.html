@@ -108,6 +108,11 @@
                   Trio
                 </button>
               </div>
+              <div id="trio-formations" class="chip-grid formation-row hidden" aria-label="Trio Formations">
+                <button type="button" class="chip formation-btn active" data-formation="classic">Classic Row</button>
+                <button type="button" class="chip formation-btn" data-formation="v-stage">V-Stage</button>
+                <button type="button" class="chip formation-btn" data-formation="huddle">Close-Up Huddle</button>
+              </div>
               <div id="character-list" class="chip-grid"></div>
               <div class="mood-block">
                 <div class="mood-header">
@@ -311,6 +316,19 @@
                   <span class="pill-knob"></span>
                 </button>
               </label>
+              <label class="toggle-row pill-toggle-row">
+                <span>Soft Vignette / Studio Glow</span>
+                <button
+                  type="button"
+                  id="vignette-toggle"
+                  class="pill-toggle"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Soft Vignette Studio Glow"
+                >
+                  <span class="pill-knob"></span>
+                </button>
+              </label>
               <p class="section-label">Lighting</p>
               <div class="blush-row">
                 <span class="mood-label">Key Angle</span>
@@ -345,14 +363,21 @@
 
       <button type="button" id="btn-show-hud" class="show-hud hidden" aria-label="Show HUD">☰</button>
       <div id="photo-exit" class="photo-exit hidden">
+        <div id="photo-frame-list" class="photo-frame-list" role="group" aria-label="Photo Frame">
+          <button type="button" class="action-btn photo-frame-btn active" data-frame="full">Full</button>
+          <button type="button" class="action-btn photo-frame-btn" data-frame="portrait">Portrait 4:5</button>
+          <button type="button" class="action-btn photo-frame-btn" data-frame="square">Square 1:1</button>
+        </div>
         <button type="button" id="btn-photo-freeze" class="action-btn">Freeze</button>
         <button type="button" id="btn-photo-showcase" class="action-btn">Showcase</button>
         <button type="button" id="btn-photo-exit" class="action-btn">Exit Photo</button>
         <button type="button" id="btn-photo-save" class="action-btn primary">Download PNG</button>
       </div>
+      <div id="reaction-toast" class="reaction-toast hidden" aria-live="polite"></div>
       <div id="onboarding-hint" class="onboarding-hint" aria-live="polite">
         Tap or stroke to interact · Drag in Move mode to pose
       </div>
+      <div id="studio-vignette-overlay" class="studio-vignette-overlay" aria-hidden="true"></div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

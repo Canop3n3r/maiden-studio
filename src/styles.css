@@ -751,6 +751,108 @@ body {
   display: none;
 }
 
+.formation-row.hidden {
+  display: none;
+}
+
+.reaction-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 56px;
+  transform: translateX(-50%) translateY(6px);
+  z-index: 45;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(28, 22, 30, 0.72);
+  border: 1px solid rgba(212, 168, 140, 0.28);
+  color: rgba(255, 246, 240, 0.94);
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.reaction-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.reaction-toast.fade,
+.reaction-toast.hidden {
+  opacity: 0;
+}
+
+.photo-mode .reaction-toast {
+  display: none !important;
+}
+
+.studio-vignette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  background:
+    radial-gradient(ellipse 72% 68% at 50% 42%, transparent 42%, rgba(18, 12, 20, 0.42) 100%),
+    radial-gradient(ellipse 90% 80% at 50% 50%, transparent 55%, rgba(40, 28, 48, 0.18) 100%);
+  mix-blend-mode: multiply;
+}
+
+#app.studio-vignette .studio-vignette-overlay {
+  opacity: 1;
+}
+
+.photo-exit {
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  max-width: min(920px, 96vw);
+}
+
+.photo-frame-list {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.photo-frame-btn.active {
+  border-color: rgba(212, 168, 140, 0.75);
+  background: rgba(212, 168, 140, 0.18);
+}
+
+/* Soft crop guides in Photo Mode */
+#app.photo-mode[data-photo-frame='portrait']::after,
+#app.photo-mode[data-photo-frame='square']::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(8, 6, 10, 0.42);
+}
+
+#app.photo-mode[data-photo-frame='portrait']::after {
+  left: max(0px, calc(50% - 40vh * 0.8));
+  right: max(0px, calc(50% - 40vh * 0.8));
+  top: 8vh;
+  bottom: 8vh;
+}
+
+#app.photo-mode[data-photo-frame='square']::after {
+  width: min(84vh, 84vw);
+  height: min(84vh, 84vw);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  inset: auto;
+}
+
 @media (max-width: 420px) {
   .hud {
     --hud-pad: 8px;
