@@ -79,6 +79,149 @@ export const BACKDROPS = Object.freeze([
   },
 ]);
 
+function buildSunsetLoft() {
+  const g = new THREE.Group();
+  g.name = 'warm-sunset';
+  const archMat = new THREE.MeshStandardMaterial({
+    color: '#c87848',
+    roughness: 0.45,
+    metalness: 0.35,
+    emissive: '#ff9040',
+    emissiveIntensity: 0.25,
+  });
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.08, 12, 48, Math.PI), archMat);
+  arch.position.set(0, 1.1, -2.2);
+  arch.rotation.z = Math.PI;
+  const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.2, 0.12), archMat);
+  pillarL.position.set(-2.35, 1.1, -2.15);
+  const pillarR = pillarL.clone();
+  pillarR.position.x = 2.35;
+  const sill = new THREE.Mesh(
+    new THREE.BoxGeometry(5.0, 0.08, 0.5),
+    new THREE.MeshStandardMaterial({ color: '#6a4030', roughness: 0.7 }),
+  );
+  sill.position.set(0, 0.12, -1.8);
+  g.add(arch, pillarL, pillarR, sill);
+  return g;
+}
+
+function buildStarlightTerrace() {
+  const g = new THREE.Group();
+  g.name = 'starlight';
+  const moon = new THREE.Mesh(
+    new THREE.SphereGeometry(0.55, 24, 20),
+    new THREE.MeshStandardMaterial({
+      color: '#e8f0ff',
+      emissive: '#a0c0ff',
+      emissiveIntensity: 0.55,
+      roughness: 0.4,
+    }),
+  );
+  moon.position.set(-1.6, 2.6, -3.2);
+  const crescent = new THREE.Mesh(
+    new THREE.SphereGeometry(0.48, 20, 16),
+    new THREE.MeshBasicMaterial({ color: '#0a1020' }),
+  );
+  crescent.position.set(-1.35, 2.65, -3.05);
+  // Star points
+  const starGeo = new THREE.BufferGeometry();
+  const starN = 60;
+  const starPos = new Float32Array(starN * 3);
+  for (let i = 0; i < starN; i++) {
+    starPos[i * 3] = (Math.random() - 0.5) * 8;
+    starPos[i * 3 + 1] = 1.5 + Math.random() * 3.5;
+    starPos[i * 3 + 2] = -2.5 - Math.random() * 3;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(
+    starGeo,
+    new THREE.PointsMaterial({ color: '#d0e4ff', size: 0.04, transparent: true, opacity: 0.85, depthWrite: false }),
+  );
+  const rail = new THREE.Mesh(
+    new THREE.TorusGeometry(2.8, 0.03, 8, 48, Math.PI * 1.2),
+    new THREE.MeshStandardMaterial({
+      color: '#8098c8',
+      metalness: 0.6,
+      roughness: 0.3,
+      emissive: '#6080c0',
+      emissiveIntensity: 0.2,
+    }),
+  );
+  rail.position.set(0, 0.55, -2.4);
+  rail.rotation.x = Math.PI / 2.2;
+  g.add(moon, crescent, stars, rail);
+  return g;
+}
+
+function buildPastelDressingRoom() {
+  const g = new THREE.Group();
+  g.name = 'pastel-dressing';
+  const vanityMat = new THREE.MeshStandardMaterial({
+    color: '#f0d8e0',
+    roughness: 0.55,
+    metalness: 0.1,
+    emissive: '#ffd0e0',
+    emissiveIntensity: 0.15,
+  });
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.06, 10, 40, Math.PI), vanityMat);
+  arch.position.set(0, 1.35, -1.8);
+  arch.rotation.z = Math.PI;
+  const frame = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.8, 2.2),
+    new THREE.MeshStandardMaterial({
+      color: '#fff4f8',
+      roughness: 0.7,
+      emissive: '#ffe8f0',
+      emissiveIntensity: 0.2,
+    }),
+  );
+  frame.position.set(0, 1.2, -1.85);
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: '#fff8e8',
+    emissive: '#ffe0a0',
+    emissiveIntensity: 0.7,
+    roughness: 0.3,
+  });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 7) * Math.PI;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), bulbMat);
+    bulb.position.set(Math.cos(a) * 1.55, 1.35 + Math.sin(a) * 1.55 * 0.15, -1.78);
+    // Place along arch
+    bulb.position.set(Math.cos(Math.PI - a) * 1.55, Math.sin(Math.PI - a) * 1.55 + 1.35, -1.78);
+    g.add(bulb);
+  }
+  const shelf = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, 0.06, 0.35),
+    new THREE.MeshStandardMaterial({ color: '#e8c8d0', roughness: 0.6 }),
+  );
+  shelf.position.set(0, 0.55, -1.5);
+  g.add(arch, frame, shelf);
+  return g;
+}
+
+function buildPortraitCyclorama() {
+  const g = new THREE.Group();
+  g.name = 'portrait';
+  const sweep = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.5, 3.5, 3.2, 48, 1, true, 0, Math.PI),
+    new THREE.MeshStandardMaterial({
+      color: '#3a3840',
+      roughness: 0.92,
+      metalness: 0,
+      side: THREE.BackSide,
+    }),
+  );
+  sweep.position.set(0, 1.4, -0.8);
+  sweep.rotation.y = Math.PI;
+  const lip = new THREE.Mesh(
+    new THREE.BoxGeometry(6, 0.04, 1.2),
+    new THREE.MeshStandardMaterial({ color: '#2a2830', roughness: 0.85 }),
+  );
+  lip.position.set(0, 0.02, -0.4);
+  g.add(sweep, lip);
+  return g;
+}
+
 /**
  * Soft gradient backdrop via canvas texture on a large sphere.
  */
@@ -166,7 +309,13 @@ export function createStudio(canvas) {
   disk.receiveShadow = true;
   disk.position.y = 0.04;
   pedestal.add(disk);
-  const ringMat = new THREE.MeshStandardMaterial({ color: '#d4c4a8', roughness: 0.3, metalness: 0.5 });
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: '#d4c4a8',
+    roughness: 0.3,
+    metalness: 0.5,
+    emissive: '#000000',
+    emissiveIntensity: 0,
+  });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.014, 10, 64), ringMat);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.082;
@@ -240,6 +389,37 @@ export function createStudio(canvas) {
   scene.add(motes);
   let moteCount = 28;
 
+  // Layered scenic stage props per environment
+  const stageRoot = new THREE.Group();
+  stageRoot.name = 'stageProps';
+  scene.add(stageRoot);
+
+  /** @type {Record<string, THREE.Group>} */
+  const stages = {
+    'warm-sunset': buildSunsetLoft(),
+    starlight: buildStarlightTerrace(),
+    'pastel-dressing': buildPastelDressingRoom(),
+    portrait: buildPortraitCyclorama(),
+  };
+  for (const g of Object.values(stages)) {
+    g.visible = false;
+    stageRoot.add(g);
+  }
+
+  // Volumetric floor glow plane
+  const floorGlow = new THREE.Mesh(
+    new THREE.CircleGeometry(2.2, 48),
+    new THREE.MeshBasicMaterial({
+      color: '#ffb070',
+      transparent: true,
+      opacity: 0.12,
+      depthWrite: false,
+    }),
+  );
+  floorGlow.rotation.x = -Math.PI / 2;
+  floorGlow.position.y = 0.09;
+  scene.add(floorGlow);
+
   let backdropId = 'portrait';
   let time = 0;
 
@@ -263,6 +443,14 @@ export function createStudio(canvas) {
     moteMat.color.set(def.moteColor);
     moteCount = def.moteCount;
     renderer.toneMappingExposure = def.exposure;
+    floorGlow.material.color.set(def.rim);
+    floorGlow.material.opacity = def.id === 'portrait' ? 0.06 : def.id === 'starlight' ? 0.14 : 0.12;
+    // Glow pedestal ring on starlight
+    ringMat.emissive = new THREE.Color(def.ring);
+    ringMat.emissiveIntensity = def.id === 'starlight' ? 0.45 : def.id === 'warm-sunset' ? 0.2 : 0.08;
+    for (const [sid, g] of Object.entries(stages)) {
+      g.visible = sid === def.id;
+    }
   }
 
   setBackdrop('portrait');

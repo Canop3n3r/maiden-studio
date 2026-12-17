@@ -8,9 +8,9 @@ import {
 import { POSES } from '../core/poses.js';
 import { EXPRESSION_PILLS } from '../core/expressions.js';
 import { BACKDROPS } from '../studio/scene.js';
+import { moodLabel } from '../core/mood.js';
 
 /**
- * Wire HUD controls to game callbacks.
  * @param {object} api
  */
 export function createHUD(api) {
@@ -18,7 +18,9 @@ export function createHUD(api) {
   const panel = document.getElementById('panel');
   const moodFill = document.getElementById('mood-fill');
   const moodSlider = document.getElementById('mood-slider');
+  const moodStatus = document.getElementById('mood-status');
   const blushSlider = document.getElementById('blush-slider');
+  const windSlider = document.getElementById('wind-slider');
   const characterList = document.getElementById('character-list');
   const presetList = document.getElementById('preset-list');
   const recolorChannels = document.getElementById('recolor-channels');
@@ -27,11 +29,13 @@ export function createHUD(api) {
   const poseList = document.getElementById('pose-list');
   const expressionList = document.getElementById('expression-list');
   const backdropList = document.getElementById('backdrop-list');
+  const savedLooksEl = document.getElementById('saved-looks');
   const holdPoseToggle = document.getElementById('hold-pose-toggle');
 
   let activeTab = 'characters';
   let recolorChannel = 'hair';
   let panelCollapsed = false;
+  let photoMode = false;
 
   document.querySelectorAll('.tab').forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -73,6 +77,43 @@ export function createHUD(api) {
     drawer.classList.toggle('open', !panelCollapsed);
   });
 
+  document.getElementById('btn-mute')?.addEventListener('click', () => {
+    const muted = api.toggleMute?.();
+    const btn = document.getElementById('btn-mute');
+    if (btn) {
+      btn.textContent = muted ? '🔇' : '♪';
+      btn.classList.toggle('active', muted);
+    }
+  });
+
+  function setPhotoMode(on) {
+    photoMode = on;
+    document.getElementById('app')?.classList.toggle('photo-mode', on);
+    document.getElementById('photo-exit')?.classList.toggle('hidden', !on);
+    if (on) {
+      hud.classList.add('hidden');
+      document.getElementById('btn-show-hud')?.classList.add('hidden');
+    } else {
+      hud.classList.remove('hidden');
+    }
+  }
+
+  document.getElementById('btn-photo')?.addEventListener('click', () => setPhotoMode(true));
+  document.getElementById('btn-photo-exit')?.addEventListener('click', () => setPhotoMode(false));
+  document.getElementById('btn-photo-save')?.addEventListener('click', () => api.downloadPhoto?.());
+
+  document.querySelectorAll('[data-quick]').forEach((btn) => {
+    btn.addEventListener('click', () => api.quickAction?.(btn.dataset.quick));
+  });
+
+  document.getElementById('btn-wind-gust')?.addEventListener('click', () => api.windGust?.());
+  document.getElementById('btn-reset-pose')?.addEventListener('click', () => api.resetPose?.());
+  document.getElementById('btn-mirror-pose')?.addEventListener('click', () => api.mirrorPose?.());
+  document.getElementById('btn-save-look-slot')?.addEventListener('click', () => {
+    const name = prompt('Name this look', `${api.getActiveId()} look`);
+    if (name) api.saveLookSlot?.(name);
+  });
+
   function renderCharacters(activeId) {
     characterList.innerHTML = '';
     for (const p of PERSONALITIES) {
@@ -85,29 +126,30 @@ export function createHUD(api) {
     }
   }
 
-  function renderMood(value) {
+  function renderMood(value, expression) {
     const v = Math.max(0, Math.min(100, value));
     moodFill.style.width = `${v}%`;
     if (moodSlider && document.activeElement !== moodSlider) moodSlider.value = String(Math.round(v));
+    if (moodStatus) moodStatus.textContent = moodLabel(v, expression);
   }
 
   if (moodSlider) {
     moodSlider.addEventListener('input', () => {
       api.setMood?.(Number(moodSlider.value));
-      renderMood(Number(moodSlider.value));
+      renderMood(Number(moodSlider.value), api.getExpression?.());
     });
   }
 
   if (blushSlider) {
-    blushSlider.addEventListener('input', () => {
-      api.setBlush?.(Number(blushSlider.value) / 100);
-    });
+    blushSlider.addEventListener('input', () => api.setBlush?.(Number(blushSlider.value) / 100));
+  }
+
+  if (windSlider) {
+    windSlider.addEventListener('input', () => api.setWind?.(Number(windSlider.value) / 100));
   }
 
   if (holdPoseToggle) {
-    holdPoseToggle.addEventListener('change', () => {
-      api.setHoldPose?.(holdPoseToggle.checked);
-    });
+    holdPoseToggle.addEventListener('change', () => api.setHoldPose?.(holdPoseToggle.checked));
   }
 
   function renderPresets(characterId) {
@@ -144,7 +186,6 @@ export function createHUD(api) {
     if (!colorSwatches) return;
     colorSwatches.innerHTML = '';
     if (!outfit) return;
-
     let palette = COLOR_PALETTES.soft;
     if (recolorChannel === 'hair') palette = COLOR_PALETTES.hair;
     else if (recolorChannel === 'eyes') palette = COLOR_PALETTES.eyes;
@@ -160,23 +201,52 @@ export function createHUD(api) {
       btn.addEventListener('click', () => api.setWardrobeColor(recolorChannel, hex));
       colorSwatches.appendChild(btn);
     }
-
-    if (blushSlider && outfit.blush != null) {
-      blushSlider.value = String(Math.round(outfit.blush * 100));
-    }
+    if (blushSlider && outfit.blush != null) blushSlider.value = String(Math.round(outfit.blush * 100));
   }
 
   function renderAccessories(outfit) {
     if (!accessoryList) return;
     accessoryList.innerHTML = '';
-    const items = itemsByCategory('accessory');
-    for (const item of items) {
+    for (const item of itemsByCategory('accessory')) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `chip${outfit?.accessory === item.id ? ' active' : ''}`;
       btn.textContent = item.name;
       btn.addEventListener('click', () => api.setWardrobeItem('accessory', item.id));
       accessoryList.appendChild(btn);
+    }
+  }
+
+  function renderSavedLooks() {
+    if (!savedLooksEl) return;
+    savedLooksEl.innerHTML = '';
+    const looks = api.getSavedLooks?.() ?? [];
+    if (!looks.length) {
+      const empty = document.createElement('p');
+      empty.className = 'section-label';
+      empty.textContent = 'No saved looks yet';
+      savedLooksEl.appendChild(empty);
+      return;
+    }
+    for (const look of looks) {
+      const wrap = document.createElement('div');
+      wrap.className = 'saved-look-row';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip';
+      btn.innerHTML = `${look.name}<span class="sub">${look.characterId}</span>`;
+      btn.addEventListener('click', () => api.loadLookSlot?.(look.id));
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'chip danger';
+      del.textContent = '×';
+      del.title = 'Delete';
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        api.deleteLookSlot?.(look.id);
+      });
+      wrap.append(btn, del);
+      savedLooksEl.appendChild(wrap);
     }
   }
 
@@ -252,7 +322,7 @@ export function createHUD(api) {
   }
 
   renderCharacters(api.getActiveId());
-  renderMood(api.getMood());
+  renderMood(api.getMood(), api.getExpression?.());
   renderPresets(api.getActiveId());
   renderRecolorChannels();
   renderSwatches(api.getOutfit());
@@ -261,7 +331,9 @@ export function createHUD(api) {
   renderExpressions(api.getExpression?.());
   renderBackdrops(api.getBackdrop());
   renderCameraPresets(api.getCameraPreset?.() ?? 'full');
+  renderSavedLooks();
   if (holdPoseToggle) holdPoseToggle.checked = Boolean(api.getHoldPose?.());
+  if (windSlider) windSlider.value = String(Math.round((api.getWind?.() ?? 0.15) * 100));
 
   if (window.matchMedia('(max-width: 820px)').matches) {
     panelCollapsed = false;
@@ -271,7 +343,7 @@ export function createHUD(api) {
   return {
     refresh() {
       renderCharacters(api.getActiveId());
-      renderMood(api.getMood());
+      renderMood(api.getMood(), api.getExpression?.());
       renderPresets(api.getActiveId());
       renderSwatches(api.getOutfit());
       renderAccessories(api.getOutfit());
@@ -279,10 +351,13 @@ export function createHUD(api) {
       renderExpressions(api.getExpression?.());
       renderBackdrops(api.getBackdrop());
       renderCameraPresets(api.getCameraPreset?.() ?? 'full');
+      renderSavedLooks();
       if (holdPoseToggle) holdPoseToggle.checked = Boolean(api.getHoldPose?.());
     },
     setMood(value) {
-      renderMood(value);
+      renderMood(value, api.getExpression?.());
     },
+    isPhotoMode: () => photoMode,
+    setPhotoMode,
   };
 }

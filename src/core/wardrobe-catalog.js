@@ -97,12 +97,14 @@ export const WARDROBE_ITEMS = Object.freeze([
   { id: 'acc-bow', name: 'Hair Ribbon', category: 'accessory', defaultColor: '#c45c5c', defaultFinish: 'silk' },
   { id: 'acc-circlet', name: 'Silver Circlet', category: 'accessory', tags: ['fantasy'], defaultColor: '#e0c35a', defaultFinish: 'metallic' },
   { id: 'acc-cat-ears', name: 'Cat Ears', category: 'accessory', defaultColor: '#2a1a18', defaultFinish: 'matte' },
-  { id: 'acc-glasses', name: 'Glasses', category: 'accessory', defaultColor: '#1a1520', defaultFinish: 'metallic' },
-  { id: 'acc-choker', name: 'Pendant Choker', category: 'accessory', defaultColor: '#c8d0d8', defaultFinish: 'metallic' },
-  { id: 'acc-capelet', name: 'Capelet / Scarf', category: 'accessory', tags: ['fantasy'], physics: 'sway', defaultColor: '#6b3a5a', defaultFinish: 'silk' },
+  { id: 'acc-glasses', name: 'Round Glasses', category: 'accessory', defaultColor: '#1a1520', defaultFinish: 'metallic' },
+  { id: 'acc-choker', name: 'Gem Choker', category: 'accessory', defaultColor: '#c8d0d8', defaultFinish: 'metallic' },
+  { id: 'acc-halo', name: 'Floating Halo', category: 'accessory', tags: ['fantasy'], defaultColor: '#ffe8a0', defaultFinish: 'metallic' },
   { id: 'acc-wings', name: 'Fairy Wings', category: 'accessory', tags: ['fantasy'], defaultColor: '#e8e0f8', defaultFinish: 'silk' },
-  { id: 'acc-earrings', name: 'Drop Earrings', category: 'accessory', defaultColor: '#e0c35a', defaultFinish: 'metallic' },
+  { id: 'acc-wand', name: 'Star Wand', category: 'accessory', tags: ['fantasy'], defaultColor: '#e0c35a', defaultFinish: 'metallic' },
+  { id: 'acc-capelet', name: 'Capelet', category: 'accessory', tags: ['fantasy'], physics: 'sway', defaultColor: '#6b3a5a', defaultFinish: 'silk' },
   { id: 'acc-scarf', name: 'Scarf', category: 'accessory', physics: 'sway', defaultColor: '#5a7ec4', defaultFinish: 'silk' },
+  { id: 'acc-earrings', name: 'Drop Earrings', category: 'accessory', defaultColor: '#e0c35a', defaultFinish: 'metallic' },
 ]);
 
 /**
@@ -120,7 +122,8 @@ export const WARDROBE_PRESETS = Object.freeze({
         bottom: 'bottom-pleated',
         outerwear: 'outer-none',
         footwear: 'feet-boots',
-        accessory: 'acc-bow',
+        // Clean face close-up by default — ribbon is optional via Look tab
+        accessory: 'acc-none',
         blush: 0.22,
         colors: {
           hair: '#4a2a18',
@@ -184,7 +187,7 @@ export const WARDROBE_PRESETS = Object.freeze({
         bottom: 'bottom-pleated',
         outerwear: 'outer-shawl',
         footwear: 'feet-heels',
-        accessory: 'acc-earrings',
+        accessory: 'acc-bow',
         blush: 0.35,
         colors: {
           hair: '#3d2317',
@@ -193,7 +196,7 @@ export const WARDROBE_PRESETS = Object.freeze({
           bottom: '#1e2f55',
           outerwear: '#d4a574',
           footwear: '#c45c5c',
-          accessory: '#e0c35a',
+          accessory: '#c45c3a',
         },
       },
     },

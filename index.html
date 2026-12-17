@@ -41,7 +41,7 @@
                 Touch
               </button>
               <button type="button" data-mode="orbit" class="mode-btn" title="Orbit camera">Orbit</button>
-              <button type="button" data-mode="move" class="mode-btn" title="Pull limbs &amp; Move">Move</button>
+              <button type="button" data-mode="move" class="mode-btn" title="Pull limbs &amp; Spin">Move</button>
             </div>
             <div class="mode-toggle camera-toggle" role="group" aria-label="Camera framing">
               <button type="button" data-camera="full" class="mode-btn camera-btn active" title="Full body">
@@ -54,6 +54,10 @@
                 Face
               </button>
             </div>
+            <button type="button" id="btn-photo" class="icon-btn" title="Photo Mode" aria-label="Photo Mode">
+              ⌕
+            </button>
+            <button type="button" id="btn-mute" class="icon-btn" title="Mute SFX" aria-label="Mute">♪</button>
             <button type="button" id="btn-hide-hud" class="icon-btn" title="Hide HUD" aria-label="Hide HUD">
               ◻
             </button>
@@ -71,8 +75,11 @@
           <div class="tab-panels">
             <section id="tab-characters" class="tab-panel active" role="tabpanel">
               <div id="character-list" class="chip-grid"></div>
-              <div class="mood-row">
-                <span class="mood-label">Mood</span>
+              <div class="mood-block">
+                <div class="mood-header">
+                  <span class="mood-label">Mood Meter</span>
+                  <span id="mood-status" class="mood-status">Relaxed</span>
+                </div>
                 <input
                   type="range"
                   id="mood-slider"
@@ -83,6 +90,19 @@
                   aria-label="Mood"
                 />
                 <div class="mood-bar" aria-hidden="true"><div id="mood-fill" class="mood-fill"></div></div>
+              </div>
+              <p class="section-label">Quick Play</p>
+              <div id="quick-actions" class="chip-grid quick-actions">
+                <button type="button" class="chip" data-quick="headpat">Headpat</button>
+                <button type="button" class="chip" data-quick="cheek">Cheek Poke</button>
+                <button type="button" class="chip" data-quick="tickle">Tickle</button>
+                <button type="button" class="chip" data-quick="twirl">Twirl</button>
+                <button type="button" class="chip" data-quick="gust">Wind Gust</button>
+              </div>
+              <p class="section-label">Saved Looks</p>
+              <div id="saved-looks" class="chip-grid"></div>
+              <div class="wardrobe-actions">
+                <button type="button" id="btn-save-look-slot" class="action-btn primary">Save Current</button>
               </div>
             </section>
 
@@ -113,6 +133,10 @@
                 <input type="checkbox" id="hold-pose-toggle" />
                 <span>Hold Pose (vs Spring Back)</span>
               </label>
+              <div class="wardrobe-actions">
+                <button type="button" id="btn-reset-pose" class="action-btn">Reset Pose</button>
+                <button type="button" id="btn-mirror-pose" class="action-btn">Mirror Pose</button>
+              </div>
             </section>
 
             <section id="tab-studio" class="tab-panel" role="tabpanel">
@@ -120,6 +144,12 @@
               <div id="backdrop-list" class="chip-grid"></div>
               <p class="section-label">Camera</p>
               <div id="camera-preset-list" class="chip-grid"></div>
+              <p class="section-label">Studio Breeze</p>
+              <div class="blush-row">
+                <span class="mood-label">Wind</span>
+                <input type="range" id="wind-slider" class="mood-slider" min="0" max="100" value="15" aria-label="Wind" />
+              </div>
+              <button type="button" id="btn-wind-gust" class="action-btn primary">Wind Gust</button>
             </section>
           </div>
         </aside>
@@ -128,6 +158,10 @@
       </div>
 
       <button type="button" id="btn-show-hud" class="show-hud hidden" aria-label="Show HUD">☰</button>
+      <div id="photo-exit" class="photo-exit hidden">
+        <button type="button" id="btn-photo-exit" class="action-btn">Exit Photo</button>
+        <button type="button" id="btn-photo-save" class="action-btn primary">Download PNG</button>
+      </div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

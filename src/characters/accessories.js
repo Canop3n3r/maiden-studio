@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { VRMHumanBoneName } from '@pixiv/three-vrm';
 
 /**
- * Procedural bone-attached accessories that follow VRM humanoid bones.
+ * Refined bone-attached accessories — multi-part, properly scaled for face close-ups.
  */
 
 const BONE = VRMHumanBoneName;
@@ -16,36 +16,65 @@ const BONE = VRMHumanBoneName;
  * }} AccessoryDef
  */
 
-function mat(color, finish = 'silk') {
-  const metalness = finish === 'metallic' ? 0.75 : finish === 'leather' ? 0.15 : 0.08;
-  const roughness = finish === 'metallic' ? 0.28 : finish === 'silk' ? 0.42 : finish === 'leather' ? 0.7 : 0.85;
+function mat(color, finish = 'silk', opts = {}) {
+  const metalness = finish === 'metallic' ? 0.78 : finish === 'leather' ? 0.12 : 0.06;
+  const roughness = finish === 'metallic' ? 0.26 : finish === 'silk' ? 0.4 : finish === 'leather' ? 0.72 : 0.82;
   return new THREE.MeshStandardMaterial({
     color: color.clone(),
     metalness,
     roughness,
     side: THREE.DoubleSide,
+    transparent: Boolean(opts.transparent),
+    opacity: opts.opacity ?? 1,
+    emissive: opts.emissive ? new THREE.Color(opts.emissive) : undefined,
+    emissiveIntensity: opts.emissiveIntensity ?? 0,
   });
+}
+
+/** Flat ribbon loop via thin torus segment scaled into a petal. */
+function ribbonLoop(m, sx, sy, sz) {
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.007, 8, 20, Math.PI * 1.65), m);
+  loop.scale.set(sx, sy, sz);
+  return loop;
 }
 
 function ribbonBow(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-bow';
   const m = mat(color, finish);
-  const left = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), m);
-  left.scale.set(1.4, 0.7, 0.35);
-  left.position.set(-0.05, 0, 0);
-  const right = left.clone();
-  right.position.set(0.05, 0, 0);
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), m);
-  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.09, 0.01), m);
-  tailL.position.set(-0.02, -0.055, 0);
-  tailL.rotation.z = 0.35;
-  const tailR = tailL.clone();
-  tailR.position.set(0.02, -0.055, 0);
-  tailR.rotation.z = -0.35;
-  g.add(left, right, knot, tailL, tailR);
-  g.position.set(0.08, 0.12, 0.02);
-  g.rotation.set(0.2, 0.4, 0.3);
+  const mDark = mat(color.clone().multiplyScalar(0.82), finish);
+
+  // Compact side ribbon — snug against hair, face-closeup safe
+  const left = ribbonLoop(m, 1.05, 0.72, 0.55);
+  left.rotation.set(0.15, 0.55, 0.85);
+  left.position.set(-0.018, 0.002, 0);
+  const right = ribbonLoop(m, 1.05, 0.72, 0.55);
+  right.rotation.set(0.15, -0.55, -0.85);
+  right.position.set(0.018, 0.002, 0);
+
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.01, 10, 8), mDark);
+  knot.scale.set(1.15, 0.85, 0.7);
+
+  const tailGeo = new THREE.BoxGeometry(0.012, 0.055, 0.004);
+  const tailL = new THREE.Mesh(tailGeo, m);
+  tailL.position.set(-0.012, -0.032, 0);
+  tailL.rotation.z = 0.28;
+  const tipL = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.014, 4), m);
+  tipL.position.set(-0.02, -0.058, 0);
+  tipL.rotation.z = 0.28;
+
+  const tailR = new THREE.Mesh(tailGeo, m);
+  tailR.position.set(0.012, -0.032, 0);
+  tailR.rotation.z = -0.28;
+  const tipR = tipL.clone();
+  tipR.position.set(0.02, -0.058, 0);
+  tipR.rotation.z = -0.28;
+
+  g.add(left, right, knot, tailL, tipL, tailR, tipR);
+  // Tuck into hair at temple — small offset
+  g.position.set(0.07, 0.095, 0.04);
+  g.rotation.set(0.15, 0.55, 0.2);
+  g.scale.setScalar(0.92);
   return g;
 }
 
@@ -53,30 +82,46 @@ function circlet(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-circlet';
   const m = mat(color, finish === 'matte' ? 'metallic' : finish);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.008, 10, 40), m);
-  ring.rotation.x = Math.PI / 2.15;
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.018, 0), mat(color.clone().offsetHSL(0, 0, 0.15), 'metallic'));
-  gem.position.set(0, 0.015, 0.09);
-  g.add(ring, gem);
-  g.position.set(0, 0.14, 0);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.0045, 10, 48), m);
+  band.rotation.x = Math.PI / 2.08;
+  band.position.y = 0.02;
+
+  const gemMat = mat(color.clone().offsetHSL(0.02, 0.15, 0.18), 'metallic', {
+    emissive: '#ffe8b0',
+    emissiveIntensity: 0.15,
+  });
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.012, 0), gemMat);
+  gem.position.set(0, 0.028, 0.076);
+  gem.rotation.z = Math.PI / 4;
+
+  for (const a of [-0.55, 0.55]) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.018, 5), m);
+    spike.position.set(Math.sin(a) * 0.07, 0.032, Math.cos(a) * 0.07);
+    spike.rotation.x = -0.35;
+    g.add(spike);
+  }
+  g.add(band, gem);
+  g.position.set(0, 0.125, 0.01);
   return g;
 }
 
 function catEars(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-cat-ears';
-  const m = mat(color, finish);
-  const inner = mat(new THREE.Color('#f2b8b0'), 'silk');
+  const outer = mat(color, finish);
+  const inner = mat(new THREE.Color('#f2c4bc'), 'silk');
   for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.09, 4), m);
-    ear.position.set(side * 0.075, 0.16, 0);
-    ear.rotation.z = side * -0.25;
-    ear.rotation.x = -0.15;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.05, 4), inner);
-    tip.position.set(side * 0.075, 0.145, 0.01);
-    tip.rotation.copy(ear.rotation);
-    tip.scale.setScalar(0.85);
-    g.add(ear, tip);
+    const ear = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.062, 5), outer);
+    shell.rotation.x = -0.12;
+    const fluff = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.036, 5), inner);
+    fluff.position.set(0, -0.004, 0.006);
+    fluff.scale.set(0.9, 0.85, 0.7);
+    ear.add(shell, fluff);
+    ear.position.set(side * 0.068, 0.138, -0.01);
+    ear.rotation.z = side * -0.22;
+    ear.rotation.y = side * 0.12;
+    g.add(ear);
   }
   return g;
 }
@@ -86,29 +131,30 @@ function glasses(color, finish) {
   g.name = 'acc-glasses';
   const m = mat(color, finish === 'silk' ? 'metallic' : finish);
   const lensMat = new THREE.MeshStandardMaterial({
-    color: '#a8c8e8',
+    color: '#b8d4ec',
     transparent: true,
-    opacity: 0.28,
-    metalness: 0.4,
-    roughness: 0.1,
+    opacity: 0.22,
+    metalness: 0.35,
+    roughness: 0.08,
   });
   for (const side of [-1, 1]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.004, 8, 24), m);
-    rim.position.set(side * 0.038, 0.02, 0.1);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.028, 20), lensMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0032, 8, 28), m);
+    rim.position.set(side * 0.034, 0.018, 0.092);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.023, 24), lensMat);
     lens.position.copy(rim.position);
     lens.position.z += 0.001;
     g.add(rim, lens);
   }
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.006, 0.006), m);
-  bridge.position.set(0, 0.02, 0.1);
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.005, 0.005), m);
-  armL.position.set(-0.07, 0.02, 0.07);
-  armL.rotation.y = 0.55;
-  const armR = armL.clone();
-  armR.position.x = 0.07;
-  armR.rotation.y = -0.55;
-  g.add(bridge, armL, armR);
+  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.016, 8), m);
+  bridge.rotation.z = Math.PI / 2;
+  bridge.position.set(0, 0.018, 0.092);
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.0035, 0.0035), m);
+    arm.position.set(side * 0.062, 0.018, 0.062);
+    arm.rotation.y = side * -0.65;
+    g.add(arm);
+  }
+  g.add(bridge);
   return g;
 }
 
@@ -116,12 +162,81 @@ function choker(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-choker';
   const m = mat(color, finish);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.008, 8, 32), m);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.005, 8, 36), m);
   band.rotation.x = Math.PI / 2;
-  const pendant = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 10), mat(color.clone().offsetHSL(0.05, 0.1, 0.2), 'metallic'));
-  pendant.position.set(0, -0.02, 0.055);
-  g.add(band, pendant);
-  g.position.set(0, 0.02, 0.01);
+  const gem = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.01, 0),
+    mat(color.clone().offsetHSL(0.08, 0.2, 0.2), 'metallic', { emissive: '#fff0d0', emissiveIntensity: 0.12 }),
+  );
+  gem.position.set(0, -0.012, 0.048);
+  const bail = new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.0018, 6, 12), m);
+  bail.position.set(0, -0.002, 0.048);
+  g.add(band, bail, gem);
+  g.position.set(0, 0.015, 0.008);
+  return g;
+}
+
+function halo(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-halo';
+  const m = mat(color, 'metallic', { emissive: color.getHexString(), emissiveIntensity: 0.35 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.004, 10, 48), m);
+  ring.rotation.x = Math.PI / 2.3;
+  const glow = new THREE.Mesh(
+    new THREE.TorusGeometry(0.07, 0.01, 8, 32),
+    mat(color, 'silk', { transparent: true, opacity: 0.25, emissive: '#fff8e0', emissiveIntensity: 0.4 }),
+  );
+  glow.rotation.copy(ring.rotation);
+  g.add(ring, glow);
+  g.position.set(0, 0.2, -0.02);
+  return g;
+}
+
+function wings(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-wings';
+  const m = mat(color, finish, { transparent: true, opacity: 0.72, emissive: '#e8e0ff', emissiveIntensity: 0.08 });
+  const vein = mat(color.clone().multiplyScalar(0.75), finish, { transparent: true, opacity: 0.85 });
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Group();
+    const pane = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 16, 12, 0, Math.PI * 0.95, 0, Math.PI * 0.62),
+      m,
+    );
+    pane.scale.set(0.28, 1.05, 0.72);
+    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.002, 0.16, 6), vein);
+    spine.rotation.z = side * 0.35;
+    spine.position.set(side * 0.01, 0.02, 0);
+    wing.add(pane, spine);
+    wing.position.set(side * 0.1, 0.04, -0.1);
+    wing.rotation.y = side * 0.5;
+    wing.rotation.z = side * -0.2;
+    wing.rotation.x = -0.15;
+    g.add(wing);
+  }
+  return g;
+}
+
+function wand(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-wand';
+  const shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.005, 0.007, 0.22, 8),
+    mat(new THREE.Color('#c8a878'), 'metallic'),
+  );
+  shaft.rotation.z = 0.35;
+  const star = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.022, 0),
+    mat(color, 'metallic', { emissive: '#fff0c0', emissiveIntensity: 0.45 }),
+  );
+  star.position.set(0.04, 0.12, 0);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), mat(color, finish, { emissive: '#ffffff', emissiveIntensity: 0.3 }));
+  tip.position.copy(star.position);
+  tip.position.y += 0.01;
+  g.add(shaft, star, tip);
+  // Held near right hand bone when attached to hand — offset for RightHand
+  g.position.set(0.02, -0.02, 0.04);
+  g.rotation.set(0.4, 0.2, -0.6);
   return g;
 }
 
@@ -129,31 +244,44 @@ function capelet(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-capelet';
   const m = mat(color, finish);
-  const cape = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), m);
-  cape.scale.set(1.05, 0.55, 0.85);
-  cape.position.set(0, -0.05, -0.04);
-  cape.rotation.x = 0.25;
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 10, 24, Math.PI * 1.4), m);
-  scarf.rotation.x = Math.PI / 2.4;
-  scarf.position.set(0, 0.06, 0.02);
-  g.add(cape, scarf);
+  const cape = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 12, 0, Math.PI * 2, 0.15, Math.PI * 0.4), m);
+  cape.scale.set(1.0, 0.5, 0.78);
+  cape.position.set(0, -0.04, -0.035);
+  cape.rotation.x = 0.2;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 10, 24, Math.PI * 1.35), m);
+  collar.rotation.x = Math.PI / 2.35;
+  collar.position.set(0, 0.05, 0.015);
+  g.add(cape, collar);
   return g;
 }
 
-function wings(color, finish) {
+function scarf(color, finish) {
   const g = new THREE.Group();
-  g.name = 'acc-wings';
+  g.name = 'acc-scarf';
   const m = mat(color, finish);
-  m.transparent = true;
-  m.opacity = 0.88;
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.022, 10, 24, Math.PI * 1.5), m);
+  loop.rotation.x = Math.PI / 2.4;
+  loop.position.set(0, 0.04, 0.01);
+  const drape = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.02), m);
+  drape.position.set(0.05, -0.04, 0.04);
+  drape.rotation.z = -0.25;
+  g.add(loop, drape);
+  return g;
+}
+
+function earrings(color, finish) {
+  const g = new THREE.Group();
+  g.name = 'acc-earrings';
+  const m = mat(color, finish === 'silk' ? 'metallic' : finish);
   for (const side of [-1, 1]) {
-    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 10, 0, Math.PI, 0, Math.PI * 0.7), m);
-    wing.scale.set(0.35, 1.1, 0.55);
-    wing.position.set(side * 0.12, 0.05, -0.12);
-    wing.rotation.y = side * 0.55;
-    wing.rotation.z = side * -0.25;
-    wing.rotation.x = -0.2;
-    g.add(wing);
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.0015, 6, 12, Math.PI), m);
+    hook.position.set(side * 0.078, 0.0, 0.02);
+    hook.rotation.y = side * 0.4;
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), m);
+    drop.position.set(side * 0.078, -0.022, 0.02);
+    const link = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.016, 6), m);
+    link.position.set(side * 0.078, -0.01, 0.02);
+    g.add(hook, link, drop);
   }
   return g;
 }
@@ -164,28 +292,14 @@ export const ACCESSORY_DEFS = [
   { id: 'acc-bow', name: 'Hair Ribbon', bone: BONE.Head, build: ribbonBow },
   { id: 'acc-circlet', name: 'Silver Circlet', bone: BONE.Head, build: circlet },
   { id: 'acc-cat-ears', name: 'Cat Ears', bone: BONE.Head, build: catEars },
-  { id: 'acc-glasses', name: 'Glasses', bone: BONE.Head, build: glasses },
-  { id: 'acc-choker', name: 'Pendant Choker', bone: BONE.Neck, build: choker },
-  { id: 'acc-capelet', name: 'Capelet / Scarf', bone: BONE.Chest, build: capelet },
+  { id: 'acc-glasses', name: 'Round Glasses', bone: BONE.Head, build: glasses },
+  { id: 'acc-choker', name: 'Gem Choker', bone: BONE.Neck, build: choker },
+  { id: 'acc-halo', name: 'Floating Halo', bone: BONE.Head, build: halo },
   { id: 'acc-wings', name: 'Fairy Wings', bone: BONE.UpperChest, build: wings },
-  { id: 'acc-earrings', name: 'Drop Earrings', bone: BONE.Head, build: (c, f) => {
-    const g = new THREE.Group();
-    const m = mat(c, f);
-    for (const side of [-1, 1]) {
-      const drop = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 8), m);
-      drop.position.set(side * 0.085, -0.02, 0.02);
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 6), m);
-      chain.position.set(side * 0.085, 0.0, 0.02);
-      g.add(drop, chain);
-    }
-    return g;
-  }},
-  { id: 'acc-scarf', name: 'Scarf', bone: BONE.Neck, build: (c, f) => {
-    const g = capelet(c, f);
-    g.name = 'acc-scarf';
-    g.children[0].visible = false;
-    return g;
-  }},
+  { id: 'acc-wand', name: 'Star Wand', bone: BONE.RightHand, build: wand },
+  { id: 'acc-capelet', name: 'Capelet', bone: BONE.Chest, build: capelet },
+  { id: 'acc-scarf', name: 'Scarf', bone: BONE.Neck, build: scarf },
+  { id: 'acc-earrings', name: 'Drop Earrings', bone: BONE.Head, build: earrings },
 ];
 
 /**
@@ -196,19 +310,17 @@ export function getAccessoryDef(id) {
 }
 
 /**
- * Attach / replace accessory meshes on a VRM character.
  * @param {import('@pixiv/three-vrm').VRM} vrm
  * @param {string} accessoryId
  * @param {string} [hex]
  * @param {string} [finish]
  */
 export function applyAccessory(vrm, accessoryId, hex = '#c45c5c', finish = 'silk') {
-  // Clear previous
+  const toRemove = [];
   vrm.scene.traverse((obj) => {
-    if (obj.userData?.isAccessoryRoot) {
-      obj.parent?.remove(obj);
-    }
+    if (obj.userData?.isAccessoryRoot) toRemove.push(obj);
   });
+  for (const obj of toRemove) obj.parent?.remove(obj);
 
   if (!accessoryId || accessoryId === 'acc-none') return null;
 
@@ -218,17 +330,18 @@ export function applyAccessory(vrm, accessoryId, hex = '#c45c5c', finish = 'silk
   let boneName = def.bone;
   let node = vrm.humanoid.getNormalizedBoneNode(boneName);
   if (!node && boneName === BONE.UpperChest) {
-    boneName = BONE.Chest;
-    node = vrm.humanoid.getNormalizedBoneNode(boneName);
+    node = vrm.humanoid.getNormalizedBoneNode(BONE.Chest);
   }
-  if (!node) {
-    node = vrm.humanoid.getNormalizedBoneNode(BONE.Head);
+  if (!node && boneName === BONE.RightHand) {
+    node = vrm.humanoid.getNormalizedBoneNode(BONE.RightHand)
+      ?? vrm.humanoid.getNormalizedBoneNode(BONE.RightLowerArm);
   }
+  if (!node) node = vrm.humanoid.getNormalizedBoneNode(BONE.Head);
   if (!node) return null;
 
-  const color = new THREE.Color(hex);
-  const mesh = def.build(color, finish);
+  const mesh = def.build(new THREE.Color(hex), finish);
   mesh.userData.isAccessoryRoot = true;
+  mesh.userData.accessoryId = accessoryId;
   mesh.traverse((c) => {
     if (c.isMesh) {
       c.castShadow = true;

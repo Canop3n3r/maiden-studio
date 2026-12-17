@@ -10,9 +10,16 @@ import { refineZone } from '../characters/lookdev.js';
 
 /**
  * Pointer modes: interact (poke/pull), orbit (camera), move (limb IK / translate / spin).
- * Camera presets use damped orbit targets.
  */
-export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
+export function createControls({
+  canvas,
+  camera,
+  getCharacter,
+  onMoodChange,
+  getGizmoInteractables,
+  onPokeFx,
+  onModeChange,
+}) {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const pointerNDC = { x: 0, y: 0 };
@@ -29,20 +36,19 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
   let downY = 0;
   let orbit = { theta: 0.1, phi: 1.22, radius: 3.55 };
   let lookHeight = 0.92;
-  /** Smooth camera targets */
   let targetOrbit = { theta: 0.1, phi: 1.22, radius: 3.55 };
   let targetLookHeight = 0.92;
   let pinchStartDist = 0;
   let lastTap = 0;
+  let lastSpinDx = 0;
 
-  const PULL_ZONES = new Set(['hand', 'arm', 'head', 'hair', 'face', 'shoulder', 'skirt']);
+  const PULL_ZONES = new Set(['hand', 'arm', 'head', 'hair', 'face', 'shoulder', 'skirt', 'waist']);
 
   function cameraPresetsForAspect() {
     const aspect = camera.aspect || 16 / 9;
-    const tall = aspect < 0.75; // mobile portrait
+    const tall = aspect < 0.75;
     return {
       full: {
-        // Mobile drawer covers ~bottom 40% — bias framing into the upper stage
         radius: tall ? 5.55 : 4.35,
         phi: tall ? 1.02 : 1.12,
         theta: 0.05,
@@ -65,6 +71,7 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
 
   function setMode(next) {
     mode = next;
+    onModeChange?.(mode);
   }
 
   function getMode() {
@@ -94,11 +101,17 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
     const character = getCharacter();
     if (!character) return null;
     raycaster.setFromCamera(pointer, camera);
+    const gizmos = mode === 'move' ? getGizmoInteractables?.() ?? [] : [];
+    if (gizmos.length) {
+      const gHits = raycaster.intersectObjects(gizmos, true);
+      if (gHits[0]) return gHits[0];
+    }
     const hits = raycaster.intersectObjects(character.interactables, true);
     return hits[0] ?? null;
   }
 
   function inferSide(hit, character) {
+    if (hit?.object?.userData?.limbSide) return hit.object.userData.limbSide;
     if (!hit) return 'left';
     const local = hit.point.clone();
     character.group.worldToLocal(local);
@@ -127,6 +140,7 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
     lastY = e.clientY;
     downX = e.clientX;
     downY = e.clientY;
+    lastSpinDx = 0;
     dragging = true;
 
     const character = getCharacter();
@@ -141,11 +155,12 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
     const now = performance.now() / 1000;
 
     if (mode === 'move') {
-      // Prefer limb / head pull when hitting those zones; else slide / spin
       if (hit) {
         let zone = hit.object.userData.zone || 'torso';
-        zone = refineZone(zone, hit.point, character.group);
-        if (PULL_ZONES.has(zone) || zone === 'face') {
+        if (!hit.object.userData.gizmoId) {
+          zone = refineZone(zone, hit.point, character.group);
+        }
+        if (PULL_ZONES.has(zone) || hit.object.userData.gizmoId) {
           dragKind = 'pull';
           const side = inferSide(hit, character);
           startPullCharacter(character, hit.point, now, zone, side);
@@ -153,11 +168,10 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
           return;
         }
       }
-      dragKind = 'move';
+      dragKind = 'spin';
       return;
     }
 
-    // Touch / interact mode
     if (hit) {
       let zone = hit.object.userData.zone || 'torso';
       zone = refineZone(zone, hit.point, character.group);
@@ -167,7 +181,8 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
         startPullCharacter(character, hit.point, now, zone, side);
         onMoodChange?.();
       } else {
-        pokeCharacter(character, zone, now, hit.point);
+        const expr = pokeCharacter(character, zone, now, hit.point);
+        onPokeFx?.(zone, hit.point, expr);
         onMoodChange?.();
         dragging = false;
         dragKind = null;
@@ -190,9 +205,12 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
     if (!character) return;
 
     if (dragKind === 'pull') {
-      const y = character.pull?.limb === 'head' || character.pull?.limb === 'hair' || character.pull?.limb === 'face'
-        ? 1.45
-        : 1.1;
+      const y =
+        character.pull?.limb === 'head' || character.pull?.limb === 'hair' || character.pull?.limb === 'face'
+          ? 1.45
+          : character.pull?.limb === 'waist'
+            ? 0.95
+            : 1.1;
       movePullCharacter(character, worldFromPointer(y));
       return;
     }
@@ -203,13 +221,14 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
       return;
     }
 
-    if (dragKind === 'move' || dragKind === 'spin') {
+    if (dragKind === 'spin' || dragKind === 'move') {
       const totalDx = e.clientX - downX;
       const totalDy = e.clientY - downY;
-      if (Math.abs(totalDx) > Math.abs(totalDy) * 1.35 && Math.abs(totalDx) > 18) {
+      if (Math.abs(totalDx) > Math.abs(totalDy) * 1.1 || mode === 'move') {
         dragKind = 'spin';
-        character.spinVel += dx * 0.04;
-        character.facing += dx * 0.014;
+        character.spinVel += dx * 0.055;
+        character.facing += dx * 0.016;
+        lastSpinDx = dx;
       } else {
         dragKind = 'move';
         const speed = 0.0045;
@@ -229,12 +248,18 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
       endPullCharacter(character, now);
       onMoodChange?.();
     }
-    if (dragKind === 'spin' && character && Math.abs(character.spinVel) > 2) {
-      character.mood = applyMoodEvent(character.mood, character.id, 'spin', now);
-      if (Math.abs(character.spinVel) > 5) {
-        character.dizzyUntil = Math.max(character.dizzyUntil, now + 1.8);
+    if (dragKind === 'spin' && character) {
+      // Flick momentum
+      if (Math.abs(lastSpinDx) > 8) {
+        character.spinVel += lastSpinDx * 0.12;
       }
-      onMoodChange?.();
+      if (Math.abs(character.spinVel) > 2) {
+        character.mood = applyMoodEvent(character.mood, character.id, 'spin', now);
+        if (Math.abs(character.spinVel) > 5) {
+          character.dizzyUntil = Math.max(character.dizzyUntil, now + 1.8);
+        }
+        onMoodChange?.();
+      }
     }
     dragging = false;
     dragKind = null;
@@ -274,7 +299,7 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
     if (now - lastTap < 280) {
       const character = getCharacter();
       if (character) {
-        character.spinVel += 7;
+        character.spinVel += 8.5;
         character.mood = applyMoodEvent(character.mood, character.id, 'spin', now / 1000);
         character.dizzyUntil = Math.max(character.dizzyUntil, now / 1000 + 1.5);
         onMoodChange?.();
@@ -309,7 +334,6 @@ export function createControls({ canvas, camera, getCharacter, onMoodChange }) {
     camera.lookAt(tx, ty, tz);
   }
 
-  // Seed current = target
   Object.assign(orbit, targetOrbit);
   lookHeight = targetLookHeight;
 

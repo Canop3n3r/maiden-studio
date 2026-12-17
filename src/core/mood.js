@@ -81,3 +81,20 @@ export function stepMood(state, dt) {
 export function setMoodValue(state, value) {
   return { ...state, value: clampMood(value) };
 }
+
+/**
+ * Live mood status label from value + optional expression.
+ * @param {number} value
+ * @param {string} [expression]
+ */
+export function moodLabel(value, expression = '') {
+  if (expression === 'flustered') return 'Flustered';
+  if (expression === 'surprised') return 'Surprised';
+  if (expression === 'happy' || expression === 'amused') return 'Playful';
+  if (expression === 'dizzy') return 'Dizzy';
+  if (value >= 75) return 'Warm';
+  if (value >= 55) return 'Playful';
+  if (value >= 40) return 'Relaxed';
+  if (value >= 25) return 'Cool';
+  return 'Distant';
+}

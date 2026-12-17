@@ -24,6 +24,7 @@ import { starterOutfit, getItem } from '../core/wardrobe-catalog.js';
 import { createSpring1D, impulse1D, stepSpring1D } from '../core/springs.js';
 import { applyLookdev, collectInteractables, refineZone, LOOKDEV } from './lookdev.js';
 import { applyAccessory } from './accessories.js';
+import { createWindState, stepWind, windForce, triggerWindGust, setWindStrength } from '../core/wind.js';
 
 /** Map our expression ids → VRM preset blend weights */
 const VRM_EXPR = {
@@ -112,6 +113,10 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     bindQuats: captureBindPose(vrm),
     _exprWeights: {},
     limbOffsets: {},
+    wind: createWindState({ strength: 0.12 }),
+    idlePhase: Math.random() * Math.PI * 2,
+    microTiltUntil: 0,
+    microTiltDir: 0,
   };
 
   character.expression.defaultExpression = 'neutral';
@@ -223,13 +228,36 @@ export function updateCharacter(character, dt, ctx = {}) {
   const joints = samplePose(character.poseBlend);
 
   const t = character.time;
-  const breath = Math.sin(t * 1.7) * 0.012 * idle.breath;
+  character.idlePhase += dt;
+  const breath = Math.sin(t * 1.7) * 0.014 * idle.breath;
   const bounce = Math.abs(Math.sin(t * 2.2)) * 0.008 * idle.bounce;
-  const sway = Math.sin(t * 1.05) * 0.025 * idle.sway;
+  const sway = Math.sin(t * 1.05) * 0.028 * idle.sway;
+  // Weight shift + shoulder life
+  const weight = Math.sin(character.idlePhase * 0.55) * 0.035;
+  const shoulderLife = Math.sin(character.idlePhase * 0.8) * 0.02;
 
-  joints.chest = addJoint(joints.chest, { x: breath * 2 });
+  joints.chest = addJoint(joints.chest, { x: breath * 2, y: shoulderLife });
   joints.spine = addJoint(joints.spine, { y: sway, x: breath });
-  joints.pelvis = addJoint(joints.pelvis, { y: sway * 0.35 });
+  joints.pelvis = addJoint(joints.pelvis, { y: sway * 0.35 + weight, z: weight * 0.4 });
+  joints.l_shoulder = addJoint(joints.l_shoulder, { z: shoulderLife * 0.5 });
+  joints.r_shoulder = addJoint(joints.r_shoulder, { z: -shoulderLife * 0.5 });
+
+  // Occasional micro head tilts
+  if (now > character.microTiltUntil && Math.random() < dt * 0.15) {
+    character.microTiltUntil = now + 1.8 + Math.random() * 2.5;
+    character.microTiltDir = (Math.random() - 0.5) * 0.2;
+  }
+  if (now < character.microTiltUntil) {
+    const fade = Math.min(1, (character.microTiltUntil - now) / 0.5);
+    joints.head = addJoint(joints.head, { z: character.microTiltDir * fade, y: character.microTiltDir * 0.4 * fade });
+  }
+
+  // Wind → spring bones + soft lean
+  character.wind = stepWind(character.wind, dt);
+  const wf = windForce(character.wind);
+  applySpringWind(character, wf);
+  joints.spine = addJoint(joints.spine, { y: wf.x * 0.04, z: wf.z * 0.03 });
+  joints.head = addJoint(joints.head, { y: wf.x * 0.03 });
 
   character.pull = stepPull(character.pull, dt);
   const lean = leanFromPull(character.pull);
@@ -546,6 +574,101 @@ export function setCharacterExpression(character, expressionId, now) {
   character.expression = triggerExpression(character.expression, expressionId, now, 4.5);
   if (expressionId === 'flustered') {
     character.blushBoost = Math.min(1, character.blushBoost + 0.6);
+  }
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {number} strength 0–1
+ */
+export function setCharacterWind(character, strength) {
+  character.wind = setWindStrength(character.wind, strength);
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {number} [impulse]
+ */
+export function gustCharacter(character, impulse = 1) {
+  character.wind = triggerWindGust(character.wind, impulse);
+  // Nudge spring bones immediately
+  applySpringWind(character, windForce(character.wind));
+}
+
+/**
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ */
+export function resetCharacterPose(character) {
+  character.limbOffsets = {};
+  character.pull = {
+    ...character.pull,
+    current: { ...character.pull.origin },
+    velocity: { x: 0, y: 0, z: 0 },
+    grabPoint: null,
+    limb: null,
+  };
+  character.poseBlend = requestPose(character.poseBlend, 'relaxed', 0.4);
+  character.facing = 0;
+  character.spinVel = 0;
+  character.worldOffset = { x: 0, z: 0 };
+}
+
+/**
+ * Mirror left/right limb sculpt offsets.
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ */
+export function mirrorCharacterPose(character) {
+  const next = {};
+  for (const [limb, off] of Object.entries(character.limbOffsets)) {
+    const mirrored = { ...off, dx: -off.dx, side: off.side === 'right' ? 'left' : off.side === 'left' ? 'right' : off.side };
+    let key = limb;
+    if (limb.startsWith('l_') || limb === 'hand' || limb === 'arm' || limb === 'shoulder') {
+      // keep generic limb keys; side flip handles arms
+    }
+    next[key] = mirrored;
+  }
+  character.limbOffsets = next;
+  if (character.pull.limbSide) {
+    character.pull.limbSide = character.pull.limbSide === 'right' ? 'left' : 'right';
+  }
+  character.pull = {
+    ...character.pull,
+    current: {
+      x: character.pull.origin.x - (character.pull.current.x - character.pull.origin.x),
+      y: character.pull.current.y,
+      z: character.pull.current.z,
+    },
+  };
+}
+
+/**
+ * Apply wind force into VRM spring bone fields when available.
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ * @param {{ x: number, y: number, z: number, magnitude: number }} wf
+ */
+function applySpringWind(character, wf) {
+  const mgr = character.vrm.springBoneManager;
+  if (!mgr) return;
+  // three-vrm SpringBoneManager exposes joints / setGravity-like fields depending on version
+  try {
+    const gravity = new THREE.Vector3(wf.x * 0.35, -1 + wf.y * 0.2, wf.z * 0.35);
+    if (typeof mgr.setGravity === 'function') {
+      mgr.setGravity(gravity);
+    } else if (mgr.gravityDir && mgr.gravityPower != null) {
+      mgr.gravityDir.copy(gravity).normalize();
+      mgr.gravityPower = 1 + wf.magnitude * 1.8;
+    } else if (mgr.joints) {
+      for (const joint of mgr.joints) {
+        if (joint.gravityDir) {
+          joint.gravityDir.set(wf.x * 0.4, -1, wf.z * 0.4).normalize();
+        }
+        if (joint.gravityPower != null) {
+          joint.gravityPower = 0.8 + wf.magnitude * 2.2;
+        }
+      }
+    }
+  } catch {
+    /* spring API variance */
   }
 }
 
