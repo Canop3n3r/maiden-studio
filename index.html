@@ -138,6 +138,7 @@
                 <button type="button" class="chip" data-quick="twirl">Twirl</button>
                 <button type="button" class="chip" data-quick="gust">Wind Gust</button>
                 <button type="button" class="chip" data-quick="hop">Hop / Bounce</button>
+                <button type="button" class="chip" data-quick="strike">Strike a Pose</button>
                 <button type="button" class="chip" data-quick="petals">Petal Shower</button>
               </div>
               <label class="toggle-row pill-toggle-row">
@@ -149,6 +150,19 @@
                   role="switch"
                   aria-checked="false"
                   aria-label="Firefly Toy"
+                >
+                  <span class="pill-knob"></span>
+                </button>
+              </label>
+              <label class="toggle-row pill-toggle-row">
+                <span>Soap Bubbles</span>
+                <button
+                  type="button"
+                  id="bubbles-toggle"
+                  class="pill-toggle"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Soap Bubbles"
                 >
                   <span class="pill-knob"></span>
                 </button>
@@ -189,6 +203,8 @@
                 <span class="mood-label">Blush</span>
                 <input type="range" id="blush-slider" class="mood-slider" min="0" max="100" value="20" aria-label="Blush" />
               </div>
+              <p class="section-label">Face Detail</p>
+              <div id="cheek-accent-list" class="chip-grid"></div>
               <div class="blush-row">
                 <span class="mood-label">Hair Sheen / Gloss</span>
                 <input
@@ -312,6 +328,19 @@
                   role="switch"
                   aria-checked="false"
                   aria-label="Auto Showcase"
+                >
+                  <span class="pill-knob"></span>
+                </button>
+              </label>
+              <label class="toggle-row pill-toggle-row">
+                <span>Cursor Spotlight</span>
+                <button
+                  type="button"
+                  id="spotlight-toggle"
+                  class="pill-toggle"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Cursor Spotlight"
                 >
                   <span class="pill-knob"></span>
                 </button>

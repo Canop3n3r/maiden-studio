@@ -77,6 +77,25 @@ export const BACKDROPS = Object.freeze([
     moteColor: '#f0e8d8',
     moteCount: 28,
   },
+  {
+    id: 'sakura-courtyard',
+    name: 'Sakura Courtyard',
+    bgTop: '#4a2848',
+    bgBottom: '#2a1830',
+    fog: '#3a2040',
+    fogDensity: 0.017,
+    key: '#ffd8c8',
+    fill: '#d090a8',
+    rim: '#ffb0c8',
+    floor: '#3a2838',
+    hemiSky: '#ffe8f0',
+    hemiGround: '#281820',
+    pedestal: '#5a3848',
+    ring: '#f0a8c0',
+    exposure: 1.28,
+    moteColor: '#ffd0e0',
+    moteCount: 56,
+  },
 ]);
 
 function buildSunsetLoft() {
@@ -246,6 +265,80 @@ function buildPortraitCyclorama() {
   return g;
 }
 
+/** Warm twilight sakura courtyard — lanterns + drifting petals stay behind the cast. */
+function buildSakuraCourtyard() {
+  const g = new THREE.Group();
+  g.name = 'sakura-courtyard';
+
+  // Soft twilight gradient disc well behind the turntable
+  const sky = new THREE.Mesh(
+    new THREE.CircleGeometry(5.5, 48),
+    new THREE.MeshStandardMaterial({
+      color: '#5a3050',
+      emissive: '#3a1840',
+      emissiveIntensity: 0.35,
+      roughness: 1,
+      side: THREE.DoubleSide,
+    }),
+  );
+  sky.position.set(0, 1.6, -4.2);
+
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: '#fff0d0',
+    emissive: '#ffb070',
+    emissiveIntensity: 0.75,
+    roughness: 0.45,
+  });
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: '#6a3030',
+    roughness: 0.55,
+    metalness: 0.15,
+  });
+  // Paper lanterns strictly behind the pedestal (z ≤ -2.0)
+  for (const [x, y, z] of [
+    [-1.6, 1.55, -2.35],
+    [1.55, 1.7, -2.45],
+    [-0.85, 2.05, -2.8],
+    [0.9, 1.95, -2.9],
+    [0, 2.25, -3.15],
+  ]) {
+    const lantern = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), lanternMat);
+    body.scale.set(1, 1.25, 1);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.04, 10), frameMat);
+    cap.position.y = 0.14;
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.35, 6), frameMat);
+    cord.position.y = 0.32;
+    lantern.add(body, cap, cord);
+    lantern.position.set(x, y, z);
+    g.add(lantern);
+  }
+
+  // Drifting blossom points (decorative; continuous petal shower handled in update via motes)
+  const petalGeo = new THREE.BufferGeometry();
+  const n = 48;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * 4.5;
+    pos[i * 3 + 1] = 0.6 + Math.random() * 2.8;
+    pos[i * 3 + 2] = -1.6 - Math.random() * 2.4;
+  }
+  petalGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const petals = new THREE.Points(
+    petalGeo,
+    new THREE.PointsMaterial({
+      color: '#ffc0d4',
+      size: 0.05,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+    }),
+  );
+  petals.userData.sakuraPetals = true;
+  g.add(sky, petals);
+  return g;
+}
+
 /**
  * Soft vertical gradient (legacy helper).
  */
@@ -325,15 +418,17 @@ export function createStudio(canvas) {
   const key = new THREE.DirectionalLight('#ffffff', 2.4);
   key.position.set(2.4, 3.6, 2.8);
   key.castShadow = true;
+  // Silky soft shadows — tight frustum around the turntable
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.near = 0.5;
-  key.shadow.camera.far = 14;
-  key.shadow.camera.left = -2.5;
-  key.shadow.camera.right = 2.5;
-  key.shadow.camera.top = 3.5;
-  key.shadow.camera.bottom = -1.5;
-  key.shadow.bias = -0.00015;
-  key.shadow.normalBias = 0.02;
+  key.shadow.camera.near = 0.4;
+  key.shadow.camera.far = 10;
+  key.shadow.camera.left = -1.8;
+  key.shadow.camera.right = 1.8;
+  key.shadow.camera.top = 2.6;
+  key.shadow.camera.bottom = -0.6;
+  key.shadow.bias = -0.00012;
+  key.shadow.normalBias = 0.018;
+  key.shadow.radius = 2.5;
   scene.add(key);
 
   const fill = new THREE.DirectionalLight('#c8c0b8', 0.85);
@@ -506,6 +601,7 @@ export function createStudio(canvas) {
     starlight: buildStarlightTerrace(),
     'pastel-dressing': buildPastelDressingRoom(),
     portrait: buildPortraitCyclorama(),
+    'sakura-courtyard': buildSakuraCourtyard(),
   };
   for (const g of Object.values(stages)) {
     g.visible = false;
@@ -569,7 +665,8 @@ export function createStudio(canvas) {
     floorGlow.material.opacity = def.id === 'portrait' ? 0.06 : def.id === 'starlight' ? 0.14 : 0.12;
     // Glow pedestal ring on starlight
     ringMat.emissive = new THREE.Color(def.ring);
-    ringMat.emissiveIntensity = def.id === 'starlight' ? 0.45 : def.id === 'warm-sunset' ? 0.2 : 0.08;
+    ringMat.emissiveIntensity =
+      def.id === 'starlight' ? 0.45 : def.id === 'sakura-courtyard' ? 0.35 : def.id === 'warm-sunset' ? 0.2 : 0.08;
     for (const [sid, g] of Object.entries(stages)) {
       g.visible = sid === def.id;
     }
@@ -633,6 +730,28 @@ export function createStudio(canvas) {
       }
       pos.needsUpdate = true;
       moteMat.opacity = 0.35 + Math.sin(time * 0.7) * 0.12;
+
+      // Drift sakura courtyard petals gently when that stage is active
+      const sakura = stages['sakura-courtyard'];
+      if (sakura?.visible) {
+        sakura.traverse((obj) => {
+          if (!obj.userData?.sakuraPetals) return;
+          const attr = obj.geometry?.attributes?.position;
+          if (!attr) return;
+          for (let i = 0; i < attr.count; i++) {
+            let y = attr.getY(i) - dt * (0.12 + (i % 5) * 0.03);
+            let x = attr.getX(i) + Math.sin(time * 0.6 + i) * dt * 0.08;
+            if (y < 0.35) {
+              y = 2.8 + Math.random() * 0.6;
+              x = (Math.random() - 0.5) * 4.5;
+              attr.setZ(i, -1.6 - Math.random() * 2.4);
+            }
+            attr.setX(i, x);
+            attr.setY(i, y);
+          }
+          attr.needsUpdate = true;
+        });
+      }
     },
     updateContactShadow(target) {
       contactShadow.position.x = target.position.x;

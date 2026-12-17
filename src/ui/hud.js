@@ -6,6 +6,7 @@ import {
   getItem,
   presetsForCharacter,
 } from '../core/wardrobe-catalog.js';
+import { CHEEK_ACCENTS } from '../core/cheek-accents.js';
 import { POSES } from '../core/poses.js';
 import { EMOTES } from '../core/emotes.js';
 import { EXPRESSION_PILLS } from '../core/expressions.js';
@@ -39,6 +40,8 @@ export function createHUD(api) {
   const savedLooksEl = document.getElementById('saved-looks');
   const holdPoseToggle = document.getElementById('hold-pose-toggle');
   const fireflyToggle = document.getElementById('firefly-toggle');
+  const bubblesToggle = document.getElementById('bubbles-toggle');
+  const spotlightToggle = document.getElementById('spotlight-toggle');
   const lowgToggle = document.getElementById('lowg-toggle');
   const lowgStudioToggle = document.getElementById('lowg-studio-toggle');
   const fabricShimmerToggle = document.getElementById('fabric-shimmer-toggle');
@@ -46,6 +49,7 @@ export function createHUD(api) {
   const vignetteToggle = document.getElementById('vignette-toggle');
   const hairSheenSlider = document.getElementById('hair-sheen-slider');
   const eyeSparkleSlider = document.getElementById('eye-sparkle-slider');
+  const cheekAccentList = document.getElementById('cheek-accent-list');
   const themeList = document.getElementById('theme-list');
   const undoLookBtn = document.getElementById('btn-undo-look');
   const redoLookBtn = document.getElementById('btn-redo-look');
@@ -237,6 +241,8 @@ export function createHUD(api) {
   });
 
   bindPill(fireflyToggle, () => Boolean(api.getFirefly?.()), (on) => api.setFirefly?.(on));
+  bindPill(bubblesToggle, () => Boolean(api.getBubbles?.()), (on) => api.setBubbles?.(on));
+  bindPill(spotlightToggle, () => Boolean(api.getSpotlight?.()), (on) => api.setSpotlight?.(on));
   bindPill(lowgToggle, () => Boolean(api.getLowG?.()), (on) => {
     api.setLowG?.(on);
     syncPill(lowgStudioToggle, on);
@@ -442,6 +448,20 @@ export function createHUD(api) {
     }
   }
 
+  function renderCheekAccents(outfit) {
+    if (!cheekAccentList) return;
+    cheekAccentList.innerHTML = '';
+    const active = outfit?.cheekAccent ?? 'none';
+    for (const accent of CHEEK_ACCENTS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `chip${active === accent.id ? ' active' : ''}`;
+      btn.textContent = accent.name;
+      btn.addEventListener('click', () => api.setCheekAccent?.(accent.id));
+      cheekAccentList.appendChild(btn);
+    }
+  }
+
   function renderSavedLooks() {
     if (!savedLooksEl) return;
     savedLooksEl.innerHTML = '';
@@ -553,6 +573,7 @@ export function createHUD(api) {
   renderRecolorChannels();
   renderSwatches(api.getOutfit());
   renderAccessories(api.getOutfit());
+  renderCheekAccents(api.getOutfit());
   renderEmotes(api.getEmote?.());
   renderPoses(api.getPose());
   renderExpressions(api.getExpression?.());
@@ -564,6 +585,8 @@ export function createHUD(api) {
   if (keyLightSlider) keyLightSlider.value = String(Math.round(api.getKeyLightAngle?.() ?? 42));
   if (rimGlowSlider) rimGlowSlider.value = String(Math.round((api.getRimGlow?.() ?? 0.65) * 100));
   syncPill(fireflyToggle, Boolean(api.getFirefly?.()));
+  syncPill(bubblesToggle, Boolean(api.getBubbles?.()));
+  syncPill(spotlightToggle, Boolean(api.getSpotlight?.()));
   syncPill(lowgToggle, Boolean(api.getLowG?.()));
   syncPill(lowgStudioToggle, Boolean(api.getLowG?.()));
   syncPill(fabricShimmerToggle, Boolean(api.getOutfit?.()?.fabricShimmer));
@@ -599,6 +622,7 @@ export function createHUD(api) {
       renderPresets(api.getActiveId());
       renderSwatches(api.getOutfit());
       renderAccessories(api.getOutfit());
+      renderCheekAccents(api.getOutfit());
       renderEmotes(api.getEmote?.());
       renderPoses(api.getPose());
       renderExpressions(api.getExpression?.());
@@ -607,6 +631,8 @@ export function createHUD(api) {
       renderSavedLooks();
       if (holdPoseToggle) holdPoseToggle.checked = Boolean(api.getHoldPose?.());
       syncPill(fireflyToggle, Boolean(api.getFirefly?.()));
+      syncPill(bubblesToggle, Boolean(api.getBubbles?.()));
+      syncPill(spotlightToggle, Boolean(api.getSpotlight?.()));
       syncPill(lowgToggle, Boolean(api.getLowG?.()));
       syncPill(lowgStudioToggle, Boolean(api.getLowG?.()));
       syncPill(fabricShimmerToggle, Boolean(api.getOutfit?.()?.fabricShimmer));
