@@ -10,6 +10,7 @@ import {
   actionStagger,
   trioCameraBias,
 } from './studio/trio-stage.js';
+import { createAutoShowcaseState, stepAutoShowcase } from './studio/auto-showcase.js';
 import {
   createCharacterFromVRM,
   updateCharacter,
@@ -26,6 +27,7 @@ import {
   hopCharacter,
   gustCharacter,
   resetCharacterPose,
+  resetSpringBones,
   mirrorCharacterPose,
   pokeCharacter,
 } from './characters/character.js';
@@ -43,6 +45,16 @@ import {
   randomizeLook,
   emptyAccessorySlots,
 } from './core/wardrobe-catalog.js';
+import {
+  createLookHistory,
+  seedLook,
+  pushLook,
+  undoLook,
+  redoLook,
+  canUndo,
+  canRedo,
+} from './core/look-history.js';
+import { STYLE_THEMES, applyStyleTheme } from './core/style-themes.js';
 import { setMoodValue } from './core/mood.js';
 import { VRMHumanBoneName } from '@pixiv/three-vrm';
 
@@ -78,6 +90,9 @@ let hud = null;
 /** @type {ReturnType<typeof createControls> | null} */
 let controls = null;
 let cameraPreset = saveData.cameraPreset || 'full';
+const lookHistory = createLookHistory();
+const autoShowcase = createAutoShowcaseState();
+let onboardingDismissed = false;
 
 function setLoading(ratio, label) {
   const pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
@@ -178,11 +193,26 @@ function applyStageLayout(immediate = true) {
       c.group.position.z = L.z + c.worldOffset.z;
       c.group.rotation.y = L.yaw + c.facing;
       c.group.scale.setScalar(L.scale);
+      // Kill teleport spring explosion (skirt / twin-tail flip)
+      resetSpringBones(c);
     }
   }
   studio.setPedestalScale(pedestalScaleFor(stageMode));
   controls?.setTrioCameraBias(trioCameraBias(stageMode));
   applyCameraPreset(cameraPreset, true);
+}
+
+function commitLook(outfit) {
+  setCharacterOutfit(characters[activeId], validateOutfit(outfit).outfit);
+  pushLook(lookHistory, characters[activeId].outfit);
+  syncSaveCharacter();
+  hud?.refresh();
+}
+
+function dismissOnboarding() {
+  if (onboardingDismissed) return;
+  onboardingDismissed = true;
+  document.getElementById('onboarding-hint')?.classList.add('hidden');
 }
 
 function setStageMode(mode) {
@@ -288,6 +318,7 @@ async function boot() {
   });
   applyStageLayout(true);
   applyCameraPreset(cameraPreset);
+  seedLook(lookHistory, characters[activeId].outfit);
   window.addEventListener('resize', () => applyCameraPreset(cameraPreset));
 
   hud = createHUD({
@@ -310,6 +341,35 @@ async function boot() {
     getSavedLooks: () => savedLooks.load(),
     getStageMode: () => stageMode,
     setStageMode,
+    getAutoShowcase: () => autoShowcase.enabled,
+    setAutoShowcase: (on) => {
+      autoShowcase.enabled = Boolean(on);
+      if (autoShowcase.enabled) {
+        autoShowcase.theta = controls?.orbit?.theta ?? 0;
+        autoShowcase.zoomPhase = 0;
+      }
+      hud?.refresh();
+    },
+    canUndoLook: () => canUndo(lookHistory),
+    canRedoLook: () => canRedo(lookHistory),
+    undoLook: () => {
+      const { outfit } = undoLook(lookHistory);
+      if (!outfit) return;
+      setCharacterOutfit(characters[activeId], validateOutfit(outfit).outfit);
+      syncSaveCharacter();
+      hud?.refresh();
+    },
+    redoLook: () => {
+      const { outfit } = redoLook(lookHistory);
+      if (!outfit) return;
+      setCharacterOutfit(characters[activeId], validateOutfit(outfit).outfit);
+      syncSaveCharacter();
+      hud?.refresh();
+    },
+    applyStyleTheme: (themeId) => {
+      commitLook(applyStyleTheme(characters[activeId].outfit, themeId));
+    },
+    getStyleThemes: () => STYLE_THEMES,
     setMode: (mode) => controls?.setMode(mode),
     setDrawerLift: (v, snap = false) => controls?.setDrawerLift?.(v, snap),
     spinToBackView: (force) => controls?.spinToBackView?.(force),
@@ -320,62 +380,42 @@ async function boot() {
     },
     setBlush: (blush) => {
       setCharacterBlush(characters[activeId], blush);
+      pushLook(lookHistory, characters[activeId].outfit);
       syncSaveCharacter();
       hud?.refresh();
     },
     setHairSheen: (v) => {
-      const c = characters[activeId];
-      setCharacterOutfit(c, validateOutfit({ ...c.outfit, hairSheen: v }).outfit);
-      syncSaveCharacter();
-      hud?.refresh();
+      commitLook({ ...characters[activeId].outfit, hairSheen: v });
     },
     setFabricShimmer: (on) => {
-      const c = characters[activeId];
-      setCharacterOutfit(c, validateOutfit({ ...c.outfit, fabricShimmer: on }).outfit);
-      syncSaveCharacter();
-      hud?.refresh();
+      commitLook({ ...characters[activeId].outfit, fabricShimmer: on });
+    },
+    setEyeSparkle: (v) => {
+      commitLook({ ...characters[activeId].outfit, eyeSparkle: v });
     },
     setWardrobeItem: (category, itemId) => {
-      const c = characters[activeId];
-      setCharacterOutfit(c, validateOutfit({ ...c.outfit, [category]: itemId }).outfit);
-      syncSaveCharacter();
-      hud?.refresh();
+      commitLook({ ...characters[activeId].outfit, [category]: itemId });
     },
     setAccessorySlot: (slot, itemId) => {
       const c = characters[activeId];
       const accessories = setAccessorySlot(c.outfit.accessories ?? emptyAccessorySlots(), slot, itemId);
-      setCharacterOutfit(c, validateOutfit({ ...c.outfit, accessories }).outfit);
-      syncSaveCharacter();
-      hud?.refresh();
+      commitLook({ ...c.outfit, accessories });
     },
     clearAccessories: () => {
-      setCharacterOutfit(characters[activeId], clearAllAccessories(characters[activeId].outfit));
-      syncSaveCharacter();
-      hud?.refresh();
+      commitLook(clearAllAccessories(characters[activeId].outfit));
     },
     randomizeLook: () => {
-      setCharacterOutfit(characters[activeId], randomizeLook(characters[activeId].outfit));
-      syncSaveCharacter();
-      hud?.refresh();
+      commitLook(randomizeLook(characters[activeId].outfit));
     },
     setWardrobeColor: (category, hex) => {
       const c = characters[activeId];
-      setCharacterOutfit(
-        c,
-        validateOutfit({ ...c.outfit, colors: { ...c.outfit.colors, [category]: hex } }).outfit,
-      );
-      syncSaveCharacter();
-      hud?.refresh();
+      commitLook({ ...c.outfit, colors: { ...c.outfit.colors, [category]: hex } });
     },
     applyPreset: (presetId) => {
-      setCharacterOutfit(characters[activeId], applyWardrobePreset(activeId, presetId));
-      syncSaveCharacter();
-      hud?.refresh();
+      commitLook(applyWardrobePreset(activeId, presetId));
     },
     surpriseOutfit: () => {
-      setCharacterOutfit(characters[activeId], surpriseOutfit());
-      syncSaveCharacter();
-      hud?.refresh();
+      commitLook(surpriseOutfit());
     },
     setPose: (poseId) => {
       activePose = poseId;
@@ -510,7 +550,8 @@ async function boot() {
 
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    // Clamp dt so spring bones never explode after long frames / tab switches
+    const dt = Math.min(1 / 30, (now - last) / 1000);
     last = now;
     const character = characters[activeId];
     // Always tick every cast member so stage/physics stay coherent when switching
@@ -538,6 +579,36 @@ async function boot() {
         if (id === activeId) fx.startPetalShower(1.8, 'stars');
       }
     }
+
+    if (autoShowcase.enabled && controls) {
+      const bias = trioCameraBias(stageMode);
+      const step = stepAutoShowcase(autoShowcase, dt, {
+        baseRadius: (cameraPreset === 'face' ? 1.2 : cameraPreset === 'upper' ? 2.4 : 4.2) * bias.radiusMul,
+        baseLookHeight: (cameraPreset === 'face' ? 1.52 : cameraPreset === 'upper' ? 1.3 : 0.95) + bias.lookHeightAdd,
+        baseTheta: 0.08,
+      });
+      controls.targetOrbit.theta = step.theta;
+      controls.targetOrbit.radius = step.radius;
+      controls.lookHeight = step.lookHeight;
+      if (step.poseNudge) {
+        const poses = ['relaxed', 'showcase', 'wave', 'confident'];
+        const pick = poses[Math.floor(Math.random() * poses.length)];
+        if (stageMode === 'trio') {
+          for (const id of CHARACTER_IDS) {
+            setTimeout(
+              () => setCharacterPose(characters[id], pick, performance.now() / 1000),
+              (actionStagger(activeId)[id] ?? 0) * 1000,
+            );
+          }
+        } else {
+          setCharacterPose(character, pick, performance.now() / 1000);
+          activePose = pick;
+        }
+      }
+      // Soft breeze while showcasing
+      if (Math.random() < dt * 0.08) gustCharacter(character, 0.25);
+    }
+
     controls?.updateCamera(character.group, dt);
     gizmos.sync(character.vrm, controls?.getMode() === 'move', null, studio.camera);
     studio.update?.(dt);
@@ -547,6 +618,48 @@ async function boot() {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // First-touch onboarding + desktop keyboard shortcuts
+  const dismissOnce = () => dismissOnboarding();
+  canvas.addEventListener('pointerdown', dismissOnce, { once: true });
+  setTimeout(dismissOnce, 5000);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    dismissOnboarding();
+    const key = e.key.toLowerCase();
+    if (key === '1') selectCharacter('clara');
+    else if (key === '2') selectCharacter('sera');
+    else if (key === '3') selectCharacter('lyra');
+    else if (key === 't') setStageMode(stageMode === 'trio' ? 'solo' : 'trio');
+    else if (key === ' ' || key === 'spacebar') {
+      e.preventDefault();
+      runQuickAction('twirl');
+    } else if (key === 'w') runQuickAction('gust');
+    else if (key === 'f') {
+      frozen = !frozen;
+      setCharacterFrozen(characters[activeId], frozen);
+      hud?.setFrozen?.(frozen);
+    } else if (key === 'p') {
+      const on = !hud?.isPhotoMode?.();
+      hud?.setPhotoMode?.(on);
+    } else if ((e.metaKey || e.ctrlKey) && key === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        const { outfit } = redoLook(lookHistory);
+        if (outfit) {
+          setCharacterOutfit(characters[activeId], validateOutfit(outfit).outfit);
+          hud?.refresh();
+        }
+      } else {
+        const { outfit } = undoLook(lookHistory);
+        if (outfit) {
+          setCharacterOutfit(characters[activeId], validateOutfit(outfit).outfit);
+          hud?.refresh();
+        }
+      }
+    }
+  });
 
   window.__maiden = {
     getActiveId: () => activeId,
@@ -587,6 +700,24 @@ async function boot() {
     setMode: (m) => controls?.setMode(m),
     setStageMode,
     getStageMode: () => stageMode,
+    setAutoShowcase: (on) => {
+      autoShowcase.enabled = Boolean(on);
+      hud?.refresh();
+    },
+    getAutoShowcase: () => autoShowcase.enabled,
+    applyStyleTheme: (id) => commitLook(applyStyleTheme(characters[activeId].outfit, id)),
+    undoLook: () => {
+      const { outfit } = undoLook(lookHistory);
+      if (!outfit) return;
+      setCharacterOutfit(characters[activeId], validateOutfit(outfit).outfit);
+      hud?.refresh();
+    },
+    redoLook: () => {
+      const { outfit } = redoLook(lookHistory);
+      if (!outfit) return;
+      setCharacterOutfit(characters[activeId], validateOutfit(outfit).outfit);
+      hud?.refresh();
+    },
     windGust: () => runQuickAction('gust'),
     hop: () => runQuickAction('hop'),
     setWind: (v) => {

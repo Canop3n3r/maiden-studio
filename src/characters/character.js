@@ -23,7 +23,7 @@ import {
 import { starterOutfit, getItem } from '../core/wardrobe-catalog.js';
 import { createSpring1D, impulse1D, stepSpring1D } from '../core/springs.js';
 import { applyLookdev, collectInteractables, refineZone, LOOKDEV } from './lookdev.js';
-import { applyAccessories } from './accessories.js';
+import { applyAccessories, updateAccessoryMotion } from './accessories.js';
 import { createWindState, stepWind, windForce, triggerWindGust, setWindStrength } from '../core/wind.js';
 import { primaryAccessoryId } from '../core/wardrobe-catalog.js';
 import {
@@ -87,6 +87,7 @@ export function createCharacterFromVRM(id, vrm, opts = {}) {
     blush: outfit.blush,
     hairSheen: outfit.hairSheen,
     fabricShimmer: outfit.fabricShimmer,
+    eyeSparkle: outfit.eyeSparkle,
   });
   const accId = primaryAccessoryId(outfit.accessories) || outfit.accessory;
   applyAccessories(
@@ -180,6 +181,7 @@ export function setCharacterOutfit(character, outfit) {
     blush: outfit.blush,
     hairSheen: outfit.hairSheen,
     fabricShimmer: outfit.fabricShimmer,
+    eyeSparkle: outfit.eyeSparkle,
   });
   const accId = primaryAccessoryId(outfit.accessories) || outfit.accessory;
   applyAccessories(
@@ -275,6 +277,7 @@ export function setCharacterBlush(character, blush) {
     blush,
     hairSheen: character.outfit.hairSheen,
     fabricShimmer: character.outfit.fabricShimmer,
+    eyeSparkle: character.outfit.eyeSparkle,
   });
 }
 
@@ -487,9 +490,11 @@ export function updateCharacter(character, dt, ctx = {}) {
       blush: (character.outfit.blush ?? 0.2) + character.blushBoost * 0.5,
       hairSheen: character.outfit.hairSheen,
       fabricShimmer: character.outfit.fabricShimmer,
+      eyeSparkle: character.outfit.eyeSparkle,
     });
   }
 
+  updateAccessoryMotion(vrm, dt, character.time);
   vrm.update(dt);
 }
 
@@ -780,6 +785,21 @@ export function gustCharacter(character, impulse = 1) {
 /**
  * @param {ReturnType<typeof createCharacterFromVRM>} character
  */
+/**
+ * Reset VRM spring bones so teleports/stage snaps don't explode hair/skirts.
+ * @param {ReturnType<typeof createCharacterFromVRM>} character
+ */
+export function resetSpringBones(character) {
+  const mgr = character?.vrm?.springBoneManager;
+  if (!mgr) return;
+  try {
+    if (typeof mgr.reset === 'function') mgr.reset();
+    else if (typeof mgr.setInitState === 'function') mgr.setInitState();
+  } catch {
+    /* spring API variance */
+  }
+}
+
 export function resetCharacterPose(character) {
   character.limbOffsets = {};
   character.pull = {
@@ -793,6 +813,7 @@ export function resetCharacterPose(character) {
   character.facing = 0;
   character.spinVel = 0;
   character.worldOffset = { x: 0, z: 0 };
+  resetSpringBones(character);
 }
 
 /**

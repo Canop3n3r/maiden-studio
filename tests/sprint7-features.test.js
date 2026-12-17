@@ -72,29 +72,29 @@ describe('mobile closed-drawer framing presets', () => {
 });
 
 describe('new accessories & look polish', () => {
-  it('exposes lace shawl and waist sash slots', () => {
+  it('exposes orbit stars and back bow slots', () => {
     const ids = ACCESSORY_SLOTS.map((s) => s.id);
     expect(ids).toContain('shoulders');
     expect(ids).toContain('hips');
     const shoulders = ACCESSORY_SLOTS.find((s) => s.id === 'shoulders');
     const hips = ACCESSORY_SLOTS.find((s) => s.id === 'hips');
-    expect(shoulders.items).toContain('acc-shawl');
-    expect(hips.items).toContain('acc-sash');
-    expect(getItem('acc-shawl')?.name).toMatch(/Shawl/i);
-    expect(getItem('acc-sash')?.name).toMatch(/Sash/i);
-    expect(getAccessoryDef('acc-shawl').id).toBe('acc-shawl');
-    expect(getAccessoryDef('acc-sash').id).toBe('acc-sash');
+    expect(shoulders.items).toContain('acc-orbit-stars');
+    expect(hips.items).toContain('acc-back-bow');
+    expect(getItem('acc-orbit-stars')?.name).toMatch(/Orbit/i);
+    expect(getItem('acc-back-bow')?.name).toMatch(/Bow/i);
+    expect(getAccessoryDef('acc-orbit-stars').id).toBe('acc-orbit-stars');
+    expect(getAccessoryDef('acc-back-bow').id).toBe('acc-back-bow');
   });
 
-  it('stacks shawl + sash with other slots', () => {
+  it('stacks wings + orbit stars + back bow with other slots', () => {
     let slots = emptyAccessorySlots();
     slots = setAccessorySlot(slots, 'back', 'acc-wings');
-    slots = setAccessorySlot(slots, 'shoulders', 'acc-shawl');
-    slots = setAccessorySlot(slots, 'hips', 'acc-sash');
+    slots = setAccessorySlot(slots, 'shoulders', 'acc-orbit-stars');
+    slots = setAccessorySlot(slots, 'hips', 'acc-back-bow');
     slots = setAccessorySlot(slots, 'hand', 'acc-wand');
     expect(slots.back).toBe('acc-wings');
-    expect(slots.shoulders).toBe('acc-shawl');
-    expect(slots.hips).toBe('acc-sash');
+    expect(slots.shoulders).toBe('acc-orbit-stars');
+    expect(slots.hips).toBe('acc-back-bow');
     expect(primaryAccessoryId(slots)).toBe('acc-wings');
   });
 
@@ -104,15 +104,15 @@ describe('new accessories & look polish', () => {
       fabricShimmer: true,
       accessories: {
         ...emptyAccessorySlots(),
-        shoulders: 'acc-shawl',
-        hips: 'acc-sash',
+        shoulders: 'acc-orbit-stars',
+        hips: 'acc-back-bow',
       },
     });
     expect(ok).toBe(true);
     expect(outfit.hairSheen).toBeCloseTo(0.85);
     expect(outfit.fabricShimmer).toBe(true);
-    expect(outfit.accessories.shoulders).toBe('acc-shawl');
-    expect(outfit.accessories.hips).toBe('acc-sash');
+    expect(outfit.accessories.shoulders).toBe('acc-orbit-stars');
+    expect(outfit.accessories.hips).toBe('acc-back-bow');
   });
 
   it('clamps hair sheen to 0–1', () => {

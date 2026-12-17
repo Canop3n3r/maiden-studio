@@ -39,7 +39,12 @@ export function createHUD(api) {
   const lowgToggle = document.getElementById('lowg-toggle');
   const lowgStudioToggle = document.getElementById('lowg-studio-toggle');
   const fabricShimmerToggle = document.getElementById('fabric-shimmer-toggle');
+  const autoShowcaseToggle = document.getElementById('auto-showcase-toggle');
   const hairSheenSlider = document.getElementById('hair-sheen-slider');
+  const eyeSparkleSlider = document.getElementById('eye-sparkle-slider');
+  const themeList = document.getElementById('theme-list');
+  const undoLookBtn = document.getElementById('btn-undo-look');
+  const redoLookBtn = document.getElementById('btn-redo-look');
   const emoteList = document.getElementById('emote-list');
   const freezeBtn = document.getElementById('btn-freeze');
   const photoFreezeBtn = document.getElementById('btn-photo-freeze');
@@ -166,8 +171,15 @@ export function createHUD(api) {
   document.getElementById('btn-photo')?.addEventListener('click', () => setPhotoMode(true));
   document.getElementById('btn-photo-exit')?.addEventListener('click', () => setPhotoMode(false));
   document.getElementById('btn-photo-save')?.addEventListener('click', () => api.downloadPhoto?.());
+  document.getElementById('btn-photo-showcase')?.addEventListener('click', () => {
+    const next = !api.getAutoShowcase?.();
+    api.setAutoShowcase?.(next);
+    syncPill(autoShowcaseToggle, next);
+  });
   freezeBtn?.addEventListener('click', () => setFrozen(!frozen));
   photoFreezeBtn?.addEventListener('click', () => setFrozen(!frozen));
+  undoLookBtn?.addEventListener('click', () => api.undoLook?.());
+  redoLookBtn?.addEventListener('click', () => api.redoLook?.());
 
   document.querySelectorAll('[data-quick]').forEach((btn) => {
     btn.addEventListener('click', () => api.quickAction?.(btn.dataset.quick));
@@ -197,10 +209,32 @@ export function createHUD(api) {
     () => Boolean(api.getOutfit?.()?.fabricShimmer),
     (on) => api.setFabricShimmer?.(on),
   );
+  bindPill(autoShowcaseToggle, () => Boolean(api.getAutoShowcase?.()), (on) => api.setAutoShowcase?.(on));
 
   hairSheenSlider?.addEventListener('input', () => {
     api.setHairSheen?.(Number(hairSheenSlider.value) / 100);
   });
+  eyeSparkleSlider?.addEventListener('input', () => {
+    api.setEyeSparkle?.(Number(eyeSparkleSlider.value) / 100);
+  });
+
+  function renderThemes() {
+    if (!themeList) return;
+    themeList.innerHTML = '';
+    for (const theme of api.getStyleThemes?.() ?? []) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip';
+      btn.textContent = theme.name;
+      btn.addEventListener('click', () => api.applyStyleTheme?.(theme.id));
+      themeList.appendChild(btn);
+    }
+  }
+
+  function syncLookHistoryButtons() {
+    if (undoLookBtn) undoLookBtn.disabled = !api.canUndoLook?.();
+    if (redoLookBtn) redoLookBtn.disabled = !api.canRedoLook?.();
+  }
 
   function wireFineTune(id, key, scale = 0.01) {
     const el = document.getElementById(id);
@@ -472,6 +506,7 @@ export function createHUD(api) {
 
   renderCharacters(api.getActiveId());
   renderMood(api.getMood(), api.getExpression?.());
+  renderThemes();
   renderPresets(api.getActiveId());
   renderRecolorChannels();
   renderSwatches(api.getOutfit());
@@ -490,12 +525,17 @@ export function createHUD(api) {
   syncPill(lowgToggle, Boolean(api.getLowG?.()));
   syncPill(lowgStudioToggle, Boolean(api.getLowG?.()));
   syncPill(fabricShimmerToggle, Boolean(api.getOutfit?.()?.fabricShimmer));
+  syncPill(autoShowcaseToggle, Boolean(api.getAutoShowcase?.()));
   if (hairSheenSlider && document.activeElement !== hairSheenSlider) {
     hairSheenSlider.value = String(Math.round((api.getOutfit?.()?.hairSheen ?? 0.45) * 100));
+  }
+  if (eyeSparkleSlider && document.activeElement !== eyeSparkleSlider) {
+    eyeSparkleSlider.value = String(Math.round((api.getOutfit?.()?.eyeSparkle ?? 0.35) * 100));
   }
   document.querySelectorAll('.stage-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.stage === (api.getStageMode?.() ?? 'solo'));
   });
+  syncLookHistoryButtons();
   syncFineTuneSliders();
   syncFreezeButtons();
 
@@ -510,6 +550,7 @@ export function createHUD(api) {
     refresh() {
       renderCharacters(api.getActiveId());
       renderMood(api.getMood(), api.getExpression?.());
+      renderThemes();
       renderPresets(api.getActiveId());
       renderSwatches(api.getOutfit());
       renderAccessories(api.getOutfit());
@@ -524,12 +565,17 @@ export function createHUD(api) {
       syncPill(lowgToggle, Boolean(api.getLowG?.()));
       syncPill(lowgStudioToggle, Boolean(api.getLowG?.()));
       syncPill(fabricShimmerToggle, Boolean(api.getOutfit?.()?.fabricShimmer));
+      syncPill(autoShowcaseToggle, Boolean(api.getAutoShowcase?.()));
       if (hairSheenSlider && document.activeElement !== hairSheenSlider) {
         hairSheenSlider.value = String(Math.round((api.getOutfit?.()?.hairSheen ?? 0.45) * 100));
+      }
+      if (eyeSparkleSlider && document.activeElement !== eyeSparkleSlider) {
+        eyeSparkleSlider.value = String(Math.round((api.getOutfit?.()?.eyeSparkle ?? 0.35) * 100));
       }
       document.querySelectorAll('.stage-btn').forEach((b) => {
         b.classList.toggle('active', b.dataset.stage === (api.getStageMode?.() ?? 'solo'));
       });
+      syncLookHistoryButtons();
       syncFineTuneSliders();
       frozen = Boolean(api.getFrozen?.());
       syncFreezeButtons();
