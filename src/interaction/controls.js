@@ -63,11 +63,11 @@ export function createControls({
     const tall = aspect < 0.75;
     return {
       full: {
-        // Tall/mobile closed-drawer: center head-to-toe + pedestal with breathing room
-        radius: tall ? 5.05 : 4.35,
-        phi: tall ? 1.18 : 1.12,
+        // Tall/mobile closed-drawer: balanced headroom + pedestal above drawer handle
+        radius: tall ? 5.4 : 4.35,
+        phi: tall ? 1.28 : 1.12,
         theta: 0.05,
-        lookHeight: tall ? 0.86 : 0.95,
+        lookHeight: tall ? 0.62 : 0.95,
       },
       upper: {
         radius: tall ? 2.7 : 2.25,
@@ -93,18 +93,28 @@ export function createControls({
     return mode;
   }
 
-  function setCameraPreset(preset) {
+  function setCameraPreset(preset, snap = false) {
+    // Framing presets always face forward; use Back for 180°
+    backView = false;
     const presets = cameraPresetsForAspect();
     const p = presets[preset] ?? presets.full;
     targetOrbit.radius = p.radius * trioBias.radiusMul;
     targetOrbit.phi = p.phi;
-    targetOrbit.theta = backView ? Math.PI + p.theta : p.theta;
+    targetOrbit.theta = p.theta;
     targetLookHeight = p.lookHeight + trioBias.lookHeightAdd;
+    if (snap) {
+      Object.assign(orbit, targetOrbit);
+      lookHeight = targetLookHeight;
+    }
   }
 
-  /** Smooth 180° spin to inspect back of hair / wings / cape. */
-  function spinToBackView() {
-    backView = !backView;
+  /**
+   * Smooth 180° spin to inspect back of hair / wings / cape.
+   * @param {boolean} [force] if set, force on/off instead of toggle
+   */
+  function spinToBackView(force) {
+    if (typeof force === 'boolean') backView = force;
+    else backView = !backView;
     const presets = cameraPresetsForAspect();
     const p = presets.full;
     const baseTheta = p.theta;
@@ -442,9 +452,11 @@ export function createControls({
   /**
    * Mobile drawer open → lift framing so face stays in open viewport.
    * @param {number} amount 0–1
+   * @param {boolean} [snap]
    */
-  function setDrawerLift(amount) {
+  function setDrawerLift(amount, snap = false) {
     targetDrawerLift = Math.min(1, Math.max(0, amount));
+    if (snap) drawerLift = targetDrawerLift;
   }
 
   function updateCamera(target, dt = 1 / 60) {
@@ -462,17 +474,25 @@ export function createControls({
 
     const tx = target?.position.x ?? 0;
     // Mobile sheet open: keep face/upper body in the clear viewport ABOVE the drawer.
-    // Closed drawer (lift=0): lookHeight centers head-to-toe + pedestal.
+    // Closed drawer (lift≈0): lookHeight centers head-to-toe + pedestal.
     const lift = drawerLift;
+    const tall = (camera.aspect || 16 / 9) < 0.75;
+    const closedTall = tall && targetDrawerLift < 0.2 && lift < 0.35;
     const radiusScale = 1 - lift * 0.32;
     const radius = orbit.radius * radiusScale;
     const subjectY = lookHeight + lift * 0.42;
     const tz = target?.position.z ?? 0;
+    // Tall closed-drawer: keep camera nearly level and look slightly below mid-body
+    // so head-to-toe + pedestal sit centered with room above the drawer handle.
+    const heightMul = closedTall ? 0.3 : 0.55;
+    const heightBias = closedTall ? -0.02 : 0.2;
+    // Extra look-down bias raises the subject in the tall closed-drawer frame
+    const lookBias = closedTall ? 0.12 : 0;
     const x = tx + Math.sin(orbit.theta) * Math.sin(orbit.phi) * radius;
-    const y = subjectY + Math.cos(orbit.phi) * radius * 0.55 + 0.2 + lift * 0.2;
+    const y = subjectY + Math.cos(orbit.phi) * radius * heightMul + heightBias + lift * 0.2;
     const z = tz + Math.cos(orbit.theta) * Math.sin(orbit.phi) * radius;
     camera.position.set(x, y, z);
-    camera.lookAt(tx, subjectY - lift * 0.62, tz);
+    camera.lookAt(tx, subjectY - lift * 0.62 - lookBias, tz);
   }
 
   Object.assign(orbit, targetOrbit);

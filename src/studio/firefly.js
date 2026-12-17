@@ -11,11 +11,11 @@ export function createFireflyToy(scene) {
   group.visible = false;
 
   const core = new THREE.Mesh(
-    new THREE.SphereGeometry(0.012, 12, 10),
+    new THREE.SphereGeometry(0.014, 12, 10),
     new THREE.MeshStandardMaterial({
       color: '#fff6d0',
       emissive: '#ffd878',
-      emissiveIntensity: 2.2,
+      emissiveIntensity: 2.8,
       roughness: 0.2,
       metalness: 0.05,
       transparent: true,
@@ -23,20 +23,20 @@ export function createFireflyToy(scene) {
     }),
   );
   const halo = new THREE.Mesh(
-    new THREE.SphereGeometry(0.028, 12, 10),
+    new THREE.SphereGeometry(0.034, 12, 10),
     new THREE.MeshBasicMaterial({
       color: '#ffe8a8',
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.35,
       depthWrite: false,
     }),
   );
   const outer = new THREE.Mesh(
-    new THREE.SphereGeometry(0.042, 10, 8),
+    new THREE.SphereGeometry(0.055, 10, 8),
     new THREE.MeshBasicMaterial({
       color: '#ffd890',
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.16,
       depthWrite: false,
     }),
   );
@@ -119,9 +119,9 @@ export function createFireflyToy(scene) {
     const t = pulse * 0.7;
     const side = idleSide;
     target.set(
-      ox + side * (0.48 + Math.sin(t) * 0.12),
-      1.48 + Math.sin(t * 2) * 0.1,
-      oz + 0.28 + Math.cos(t) * 0.08,
+      ox + side * (0.58 + Math.sin(t) * 0.14),
+      1.55 + Math.sin(t * 2) * 0.12,
+      oz + 0.32 + Math.cos(t) * 0.1,
     );
   }
 

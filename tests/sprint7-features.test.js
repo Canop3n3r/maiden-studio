@@ -60,14 +60,14 @@ describe('mobile closed-drawer framing presets', () => {
     // Mirrors controls.js tall full preset — head-to-toe with breathing room
     const tall = true;
     const full = {
-      radius: tall ? 5.05 : 4.35,
-      phi: tall ? 1.18 : 1.12,
-      lookHeight: tall ? 0.86 : 0.95,
+      radius: tall ? 5.4 : 4.35,
+      phi: tall ? 1.28 : 1.12,
+      lookHeight: tall ? 0.62 : 0.95,
     };
-    expect(full.lookHeight).toBeLessThan(1.0);
-    expect(full.lookHeight).toBeGreaterThan(0.7);
-    expect(full.phi).toBeGreaterThan(1.1);
-    expect(full.radius).toBeGreaterThan(4.5);
+    expect(full.lookHeight).toBeLessThan(0.75);
+    expect(full.lookHeight).toBeGreaterThan(0.5);
+    expect(full.phi).toBeGreaterThan(1.2);
+    expect(full.radius).toBeGreaterThan(5);
   });
 });
 

@@ -160,7 +160,7 @@ function runQuickAction(kind) {
   hud?.refresh();
 }
 
-function applyStageLayout(immediate = false) {
+function applyStageLayout(immediate = true) {
   const layout = stageLayoutFor(stageMode, activeId);
   for (const id of CHARACTER_IDS) {
     const c = characters[id];
@@ -168,7 +168,9 @@ function applyStageLayout(immediate = false) {
     const L = layout[id];
     c.group.visible = stageMode === 'trio' || id === activeId;
     c._stageTarget = { ...L };
-    if (immediate) {
+    // Always snap stage bases — inactive solo cast isn't updated each frame,
+    // so lerping would leave girls stranded mid-stage when selected.
+    if (immediate || stageMode === 'solo' || id === activeId) {
       c.stagePos = { x: L.x, z: L.z };
       c.stageYaw = L.yaw;
       c.stageScale = L.scale;
@@ -180,12 +182,12 @@ function applyStageLayout(immediate = false) {
   }
   studio.setPedestalScale(pedestalScaleFor(stageMode));
   controls?.setTrioCameraBias(trioCameraBias(stageMode));
-  applyCameraPreset(cameraPreset);
+  applyCameraPreset(cameraPreset, true);
 }
 
 function setStageMode(mode) {
   stageMode = mode === 'trio' ? 'trio' : 'solo';
-  applyStageLayout(false);
+  applyStageLayout(true);
   hud?.refresh();
 }
 
@@ -207,7 +209,10 @@ function syncSaveCharacter() {
 }
 
 function selectCharacter(id) {
-  if (!characters[id] || id === activeId) return;
+  if (!characters[id] || id === activeId) {
+    if (characters[id]) applyStageLayout(true);
+    return;
+  }
   if (stageMode !== 'trio') {
     characters[activeId].group.visible = false;
   }
@@ -218,13 +223,13 @@ function selectCharacter(id) {
   setCharacterWind(characters[activeId], windStrength);
   setCharacterFrozen(characters[activeId], frozen);
   setCharacterLowG(characters[activeId], lowG);
-  applyStageLayout(false);
+  applyStageLayout(true);
   syncSaveCharacter();
   hud?.refresh();
 }
 
-function applyCameraPreset(preset) {
-  controls?.setCameraPreset(preset);
+function applyCameraPreset(preset, snap = false) {
+  controls?.setCameraPreset(preset, snap);
 }
 
 async function boot() {
@@ -306,8 +311,8 @@ async function boot() {
     getStageMode: () => stageMode,
     setStageMode,
     setMode: (mode) => controls?.setMode(mode),
-    setDrawerLift: (v) => controls?.setDrawerLift?.(v),
-    spinToBackView: () => controls?.spinToBackView?.(),
+    setDrawerLift: (v, snap = false) => controls?.setDrawerLift?.(v, snap),
+    spinToBackView: (force) => controls?.spinToBackView?.(force),
     selectCharacter,
     setMood: (value) => {
       characters[activeId].mood = setMoodValue(characters[activeId].mood, value);
@@ -462,9 +467,9 @@ async function boot() {
       syncSaveCharacter();
       hud?.refresh();
     },
-    setCameraPreset: (preset) => {
+    setCameraPreset: (preset, snap = false) => {
       cameraPreset = preset;
-      applyCameraPreset(preset);
+      applyCameraPreset(preset, snap);
       hud?.refresh();
     },
     toggleMute: () => {
@@ -508,7 +513,8 @@ async function boot() {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const character = characters[activeId];
-    const updateIds = stageMode === 'trio' ? CHARACTER_IDS : [activeId];
+    // Always tick every cast member so stage/physics stay coherent when switching
+    const updateIds = CHARACTER_IDS;
 
     const pointerOn = Boolean(controls?.pointerActive);
     if (fireflyOn) {
@@ -591,11 +597,11 @@ async function boot() {
       studio.setBackdrop(id);
       hud?.refresh();
     },
-    setCameraPreset: (p) => {
+    setCameraPreset: (p, snap = false) => {
       cameraPreset = p;
-      applyCameraPreset(p);
+      applyCameraPreset(p, snap);
     },
-    spinToBackView: () => controls?.spinToBackView?.(),
+    spinToBackView: (force) => controls?.spinToBackView?.(force),
     setKeyLightAngle: (d) => studio.setKeyLightAngle(d),
     setRimGlow: (v) => studio.setRimGlow(v),
     setFirefly: (on) => {
@@ -633,7 +639,7 @@ async function boot() {
       hud?.refresh();
     },
     petalShower: () => runQuickAction('petals'),
-    setDrawerLift: (v) => controls?.setDrawerLift?.(v),
+    setDrawerLift: (v, snap = false) => controls?.setDrawerLift?.(v, snap),
     getFirefly: () => fireflyOn,
     getLowG: () => lowG,
     getFrozen: () => frozen,

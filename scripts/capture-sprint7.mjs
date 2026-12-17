@@ -25,12 +25,13 @@ async function shot(page, name) {
 
 async function setCam(page, preset) {
   await page.evaluate((p) => {
-    window.__maiden.setCameraPreset(p);
+    window.__maiden.setCameraPreset(p, true);
     document.querySelectorAll('.camera-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.camera === p);
     });
+    document.getElementById('btn-back-view')?.classList.remove('active');
   }, preset);
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(500);
 }
 
 async function main() {
@@ -104,26 +105,28 @@ async function main() {
     await page.evaluate(() => {
       window.__maiden.selectCharacter('lyra');
       window.__maiden.setBackdrop('starlight');
+      window.__maiden.setLowG(false);
       window.__maiden.setAccessories({
         head: 'acc-halo',
         face: 'acc-none',
         back: 'acc-wings',
-        shoulders: 'acc-shawl',
+        shoulders: 'acc-none',
         hips: 'acc-sash',
         hand: 'acc-none',
       });
-      window.__maiden.spinToBackView();
+      // Force back view from a known front state
+      window.__maiden.setCameraPreset('full', true);
+      const on = window.__maiden.spinToBackView(true);
+      document.getElementById('btn-back-view')?.classList.toggle('active', Boolean(on));
       document.querySelector('.tab[data-tab="characters"]')?.click();
     });
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(1000);
     await shot(page, 'maiden-lyra-desktop-backview.png');
 
-    // 6 Sera firefly orbiting off-face
+    // 6 Sera firefly orbiting off-face (front upper framing)
     await page.evaluate(() => {
-      // Reset back view
-      if (document.getElementById('btn-back-view')?.classList.contains('active')) {
-        window.__maiden.spinToBackView();
-      }
+      window.__maiden.spinToBackView?.(false);
+      document.getElementById('btn-back-view')?.classList.remove('active');
       window.__maiden.selectCharacter('sera');
       window.__maiden.setBackdrop('warm-sunset');
       window.__maiden.setAccessories({
@@ -135,11 +138,10 @@ async function main() {
         hand: 'acc-none',
       });
       window.__maiden.setFirefly(true);
-      // Leave pointer inactive so firefly idles off-face
       document.querySelector('.tab[data-tab="characters"]')?.click();
     });
     await setCam(page, 'upper');
-    await page.waitForTimeout(1600);
+    await page.waitForTimeout(1800);
     await shot(page, 'maiden-sera-desktop-firefly.png');
 
     await context.close();
@@ -163,11 +165,11 @@ async function main() {
       window.__maiden.setBackdrop('portrait');
       document.getElementById('panel')?.classList.add('collapsed');
       document.getElementById('btn-drawer')?.classList.remove('open');
-      window.__maiden.setDrawerLift?.(0);
+      window.__maiden.setDrawerLift?.(0, true);
       document.querySelector('.tab[data-tab="characters"]')?.click();
     });
     await setCam(page, 'full');
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(700);
     await shot(page, 'maiden-trio-mobile.png');
 
     // 3 Sera mobile full — closed drawer vertical centering
@@ -178,10 +180,10 @@ async function main() {
       window.__maiden.setFirefly(false);
       document.getElementById('panel')?.classList.add('collapsed');
       document.getElementById('btn-drawer')?.classList.remove('open');
-      window.__maiden.setDrawerLift?.(0);
+      window.__maiden.setDrawerLift?.(0, true);
     });
     await setCam(page, 'full');
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(700);
     await shot(page, 'maiden-sera-mobile-full-fixed.png');
 
     await context.close();

@@ -241,26 +241,27 @@ function wings(color, finish) {
 function wand(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-wand';
+  // Local +Y is tip — compensate for RightHand bone so shaft reads upright/forward
   const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.005, 0.007, 0.26, 8),
+    new THREE.CylinderGeometry(0.005, 0.007, 0.28, 8),
     mat(new THREE.Color('#c8a878'), 'metallic'),
   );
-  // Orient upward / slightly forward in the hand
-  shaft.rotation.set(0.15, 0, 0.08);
+  shaft.position.y = 0.14;
   const star = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.024, 0),
+    new THREE.OctahedronGeometry(0.026, 0),
     mat(color, 'metallic', { emissive: '#fff0c0', emissiveIntensity: 0.55 }),
   );
-  star.position.set(0.01, 0.15, 0.02);
+  star.position.set(0, 0.3, 0);
   const tip = new THREE.Mesh(
-    new THREE.SphereGeometry(0.008, 8, 8),
+    new THREE.SphereGeometry(0.009, 8, 8),
     mat(color, finish, { emissive: '#ffffff', emissiveIntensity: 0.4 }),
   );
-  tip.position.copy(star.position);
-  tip.position.y += 0.012;
+  tip.position.set(0, 0.315, 0);
   g.add(shaft, star, tip);
-  g.position.set(0.015, 0.02, 0.02);
-  g.rotation.set(-0.15, 0.1, -0.25);
+  g.position.set(0.01, 0.05, 0.02);
+  // VRM RightHand local: +X ~ palm normal, +Y ~ toward fingertips varies by model.
+  // Aim tip world-up / slightly forward for Clara-style right-hand grip.
+  g.rotation.set(0.2, 1.1, 1.35);
   return g;
 }
 
