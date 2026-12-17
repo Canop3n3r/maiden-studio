@@ -50,9 +50,9 @@ describe('sprint 10 accessories', () => {
       if (c.userData?.bowTail) tails += 1;
     });
     expect(tails).toBeGreaterThanOrEqual(2);
-    // Waist-height local offset (not knee-low)
-    expect(mesh.position.y).toBeLessThan(0.2);
-    expect(Math.abs(mesh.position.y)).toBeLessThan(0.15);
+    // UpperChest with a downward drop toward the sash (not knee-low on Hips)
+    expect(mesh.position.y).toBeLessThan(0);
+    expect(mesh.position.y).toBeGreaterThan(-0.25);
   });
 
   it('keeps fairy wing root snug to upper back', () => {
@@ -75,8 +75,8 @@ describe('sprint 10 accessories', () => {
     try {
       const def = getAccessoryDef('acc-wings');
       const mesh = def.build(new THREE.Color('#a8d8ff'), 'silk');
-      expect(mesh.position.z).toBeGreaterThanOrEqual(0.02);
-      expect(mesh.position.z).toBeLessThanOrEqual(0.05);
+      expect(mesh.position.z).toBeGreaterThanOrEqual(0.015);
+      expect(mesh.position.z).toBeLessThanOrEqual(0.04);
     } finally {
       if (proto && prev) proto.getContext = prev;
     }

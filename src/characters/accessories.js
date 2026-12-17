@@ -292,14 +292,14 @@ function wings(color, finish) {
     pane.position.set(side * 0.11, -0.01, 0);
     wing.add(pane);
     // UpperChest +Z = camera-away back. Keep panes snug so 3/4 views show no floating gap.
-    wing.position.set(side * 0.028, 0.02, 0.2);
+    wing.position.set(side * 0.026, 0.015, 0.15);
     wing.rotation.y = side * -0.08;
     wing.rotation.z = side * -0.06;
-    wing.rotation.x = 0.15;
+    wing.rotation.x = 0.12;
     g.add(wing);
   }
-  // Shoulder-blade height — root pulled tight (~0.03m) to the upper back
-  g.position.set(0, 0.02, 0.03);
+  // Shoulder-blade height — root pulled tight (~0.02m) to the upper back
+  g.position.set(0, 0.015, 0.02);
   g.scale.setScalar(0.92);
   return g;
 }
@@ -373,47 +373,40 @@ function pearlNecklace(color, finish) {
   return g;
 }
 
-/** Smooth satin ribbon loop via extruded rounded path. */
+/** Soft satin bow loop — torus flattened so the opening faces the back camera. */
 function satinRibbonLoop(m, side = 1) {
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.quadraticCurveTo(0.028 * side, 0.022, 0.05 * side, 0.008);
-  shape.quadraticCurveTo(0.06 * side, -0.01, 0.042 * side, -0.028);
-  shape.quadraticCurveTo(0.02 * side, -0.038, 0.004 * side, -0.016);
-  shape.quadraticCurveTo(0.002 * side, -0.006, 0, 0);
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.012,
-    bevelEnabled: true,
-    bevelThickness: 0.003,
-    bevelSize: 0.003,
-    bevelSegments: 2,
-    curveSegments: 10,
-  });
-  const mesh = new THREE.Mesh(geo, m);
-  mesh.rotation.y = side > 0 ? -0.15 : 0.15;
-  return mesh;
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.011, 10, 28), m);
+  // Stand the ring in the YZ plane so back view sees a classic ribbon loop
+  loop.rotation.y = Math.PI / 2;
+  loop.rotation.z = side * 0.35;
+  loop.rotation.x = side * 0.12;
+  loop.scale.set(1.15, 0.85, 1);
+  loop.position.set(side * 0.032, 0.008, 0.01);
+  return loop;
 }
 
-/** Gently curved tapered silk tail. */
+/** Gently curved tapered silk tail (extruded ribbon facing the back camera). */
 function satinRibbonTail(m, side = 1) {
   const shape = new THREE.Shape();
-  shape.moveTo(-0.01, 0);
-  shape.lineTo(0.01, 0);
-  shape.quadraticCurveTo(0.014, -0.06, 0.006 * side, -0.12);
-  shape.quadraticCurveTo(0.002 * side, -0.15, -0.004 * side, -0.14);
-  shape.quadraticCurveTo(-0.012, -0.08, -0.01, 0);
+  shape.moveTo(-0.012, 0);
+  shape.lineTo(0.012, 0);
+  shape.quadraticCurveTo(0.016 * side, -0.05, 0.008 * side, -0.1);
+  shape.quadraticCurveTo(0.002 * side, -0.13, -0.006 * side, -0.125);
+  shape.quadraticCurveTo(-0.014, -0.07, -0.012, 0);
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.006,
+    depth: 0.004,
     bevelEnabled: true,
-    bevelThickness: 0.0015,
-    bevelSize: 0.0015,
+    bevelThickness: 0.0012,
+    bevelSize: 0.0012,
     bevelSegments: 1,
-    curveSegments: 8,
+    curveSegments: 10,
   });
+  // Face the flat ribbon toward the back camera (+Z)
+  geo.rotateY(Math.PI / 2);
   const mesh = new THREE.Mesh(geo, m);
-  mesh.position.set(side * 0.018, -0.02, 0.004);
-  mesh.rotation.z = side * 0.18;
-  mesh.rotation.x = 0.08;
+  mesh.position.set(side * 0.012, -0.01, 0.006);
+  mesh.rotation.z = side * 0.22;
+  mesh.rotation.x = 0.1;
   mesh.userData.bowTail = true;
   mesh.userData.bowTailSide = side;
   return mesh;
@@ -424,35 +417,31 @@ function backSilkBow(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-back-bow';
   g.userData.bowSway = true;
-  const m = mat(color, finish === 'matte' ? 'silk' : finish, {
-    // Soft satin specular
-  });
-  m.roughness = Math.min(m.roughness ?? 0.4, 0.28);
-  m.metalness = Math.max(m.metalness ?? 0.06, 0.12);
+  const m = mat(color, finish === 'matte' ? 'silk' : finish, {});
+  m.roughness = Math.min(m.roughness ?? 0.4, 0.26);
+  m.metalness = Math.max(m.metalness ?? 0.06, 0.14);
   if ('sheen' in m) {
-    m.sheen = 0.85;
-    m.sheenRoughness = 0.22;
-    m.sheenColor = color.clone().offsetHSL(0, 0, 0.15);
+    m.sheen = 0.9;
+    m.sheenRoughness = 0.2;
+    m.sheenColor = color.clone().offsetHSL(0, 0, 0.18);
   }
-  const mDark = mat(color.clone().multiplyScalar(0.78), 'silk');
-  mDark.roughness = 0.32;
+  const mDark = mat(color.clone().multiplyScalar(0.72), 'silk');
+  mDark.roughness = 0.3;
 
   const left = satinRibbonLoop(m, -1);
-  left.position.set(-0.008, 0.006, 0);
   const right = satinRibbonLoop(m, 1);
-  right.position.set(0.008, 0.006, 0);
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 10), mDark);
-  knot.scale.set(1.35, 0.9, 1.05);
-  const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.004, 8, 16), m);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 10), mDark);
+  knot.scale.set(1.45, 0.85, 1.1);
+  const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0045, 8, 18), m);
   wrap.rotation.x = Math.PI / 2;
-  wrap.scale.set(1.2, 1, 0.85);
+  wrap.scale.set(1.35, 1, 0.9);
   const tailL = satinRibbonTail(m, -1);
   const tailR = satinRibbonTail(m, 1);
   g.add(left, right, knot, wrap, tailL, tailR);
-  // Chest bone, offset down to dress sash / true waist — +Z is camera-away back
-  g.position.set(0, -0.08, 0.12);
+  // UpperChest, dropped to dress sash / natural waist — +Z is camera-away back
+  g.position.set(0, -0.16, 0.1);
   g.rotation.y = 0;
-  g.scale.setScalar(1.12);
+  g.scale.setScalar(1.2);
   return g;
 }
 
@@ -635,12 +624,12 @@ export const ACCESSORY_DEFS = [
   { id: 'acc-wand', name: 'Star Wand', bone: BONE.RightHand, build: wand },
   { id: 'acc-capelet', name: 'Capelet', bone: BONE.Chest, build: capelet },
   { id: 'acc-pearl-necklace', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
-  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.Chest, build: backSilkBow },
+  { id: 'acc-back-bow', name: 'Back Silk Bow', bone: BONE.UpperChest, build: backSilkBow },
   { id: 'acc-orbit-stars', name: 'Orbiting Star Charms', bone: BONE.UpperChest, build: orbitStars },
   { id: 'acc-star-lantern', name: 'Starlight Lantern Familiar', bone: BONE.UpperChest, build: starlightLantern },
   // Legacy aliases (migrate UFO shawl/sash → new luxury pieces)
   { id: 'acc-shawl', name: 'Pearl & Crystal Necklace', bone: BONE.Neck, build: pearlNecklace },
-  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.Chest, build: backSilkBow },
+  { id: 'acc-sash', name: 'Back Silk Bow', bone: BONE.UpperChest, build: backSilkBow },
   { id: 'acc-scarf', name: 'Scarf', bone: BONE.Neck, build: scarf },
   { id: 'acc-earrings', name: 'Drop Earrings', bone: BONE.Head, build: earrings },
 ];
