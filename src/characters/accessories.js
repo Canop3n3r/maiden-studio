@@ -227,39 +227,37 @@ function sideSilkRibbon(color, finish) {
   g.name = 'acc-side-ribbon';
   const m = mat(color, finish);
   const mDark = mat(color.clone().multiplyScalar(0.78), finish);
-  const mHi = mat(color.clone().offsetHSL(0, -0.05, 0.12), finish === 'matte' ? 'silk' : finish);
+  const mHi = mat(color.clone().offsetHSL(0, -0.04, 0.1), finish === 'matte' ? 'silk' : finish);
 
-  // Soft twin loops — same language as Hair Ribbon, slightly larger for temple readability
-  const left = ribbonLoop(m, 1.2, 0.82, 0.5);
-  left.rotation.set(0.18, 0.58, 0.9);
-  left.position.set(-0.016, 0.004, 0);
-  const right = ribbonLoop(mHi, 1.2, 0.82, 0.5);
-  right.rotation.set(0.18, -0.58, -0.9);
-  right.position.set(0.016, 0.004, 0);
+  // Solid flattened-sphere loops read as a soft bow from Face close-ups
+  // (partial torus loops looked like disconnected arcs/shards on camera)
+  for (const side of [-1, 1]) {
+    const loop = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 12), side < 0 ? m : mHi);
+    loop.scale.set(1.35, 0.85, 0.28);
+    loop.position.set(side * 0.02, 0.004, 0);
+    loop.rotation.z = side * 0.35;
+    loop.rotation.y = side * 0.25;
+    g.add(loop);
+  }
 
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.01, 12, 10), mDark);
-  knot.scale.set(1.25, 0.82, 0.68);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 10), mDark);
+  knot.scale.set(1.15, 0.9, 0.75);
 
-  const tailGeo = new THREE.BoxGeometry(0.011, 0.062, 0.0032);
-  const tailL = new THREE.Mesh(tailGeo, m);
-  tailL.position.set(-0.012, -0.036, 0.001);
-  tailL.rotation.z = 0.3;
-  const tipL = new THREE.Mesh(new THREE.ConeGeometry(0.0075, 0.014, 4), m);
-  tipL.position.set(-0.02, -0.066, 0.001);
-  tipL.rotation.z = 0.3;
+  for (const side of [-1, 1]) {
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.055, 0.004), side < 0 ? m : mHi);
+    tail.position.set(side * 0.012, -0.034, 0.002);
+    tail.rotation.z = side * 0.28;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.012, 4), side < 0 ? m : mHi);
+    tip.position.set(side * 0.02, -0.06, 0.002);
+    tip.rotation.z = side * 0.28;
+    g.add(tail, tip);
+  }
 
-  const tailR = new THREE.Mesh(tailGeo, mHi);
-  tailR.position.set(0.012, -0.036, 0.001);
-  tailR.rotation.z = -0.3;
-  const tipR = new THREE.Mesh(new THREE.ConeGeometry(0.0075, 0.014, 4), mHi);
-  tipR.position.set(0.02, -0.066, 0.001);
-  tipR.rotation.z = -0.3;
-
-  g.add(left, right, knot, tailL, tipL, tailR, tipR);
-  // Temple mount — -Z toward camera, tucked beside bangs
-  g.position.set(0.086, 0.118, -0.028);
-  g.rotation.set(0.1, -0.2, 0.14);
-  g.scale.setScalar(1.0);
+  g.add(knot);
+  // Temple mount — -Z toward camera, clear of fringe
+  g.position.set(0.088, 0.122, -0.03);
+  g.rotation.set(0.08, -0.15, 0.12);
+  g.scale.setScalar(1.05);
   return g;
 }
 
