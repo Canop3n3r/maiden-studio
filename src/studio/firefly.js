@@ -46,13 +46,32 @@ export function createFireflyToy(scene) {
   const sparkGeo = new THREE.BufferGeometry();
   const sparkPos = new Float32Array(sparkN * 3);
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+  // Soft bokeh trail (imported lazily-safe inline via dynamic require avoided — use CanvasTexture)
+  const sparkCanvas = document.createElement('canvas');
+  sparkCanvas.width = 32;
+  sparkCanvas.height = 32;
+  {
+    const ctx = sparkCanvas.getContext('2d');
+    if (ctx) {
+      const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.4, 'rgba(255,240,200,0.8)');
+      g.addColorStop(1, 'rgba(255,240,200,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 32, 32);
+    }
+  }
+  const sparkMap = new THREE.CanvasTexture(sparkCanvas);
+  sparkMap.colorSpace = THREE.SRGBColorSpace;
   const sparkMat = new THREE.PointsMaterial({
+    map: sparkMap,
     color: '#fff0c8',
-    size: 0.018,
+    size: 0.04,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.7,
     depthWrite: false,
     sizeAttenuation: true,
+    alphaTest: 0.02,
   });
   const sparks = new THREE.Points(sparkGeo, sparkMat);
   sparks.frustumCulled = false;

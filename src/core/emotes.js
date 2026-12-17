@@ -38,14 +38,27 @@ export const EMOTES = Object.freeze([
   },
   {
     id: 'shy-wave',
-    name: 'Shy Wave & Sway',
-    duration: 3.0,
+    name: 'Shy Wave',
+    duration: 2.8,
     keys: [
-      { t: 0, pose: 'shy', expression: 'flustered', blush: 0.45 },
-      { t: 0.55, pose: 'wave', expression: 'happy', blush: 0.55 },
-      { t: 1.4, pose: 'cozy', expression: 'amused', hop: 0.8 },
-      { t: 2.2, pose: 'wave', expression: 'happy' },
-      { t: 3.0, pose: 'shy', expression: 'flustered', blush: 0.35 },
+      { t: 0, pose: 'shy', expression: 'flustered', blush: 0.4 },
+      { t: 0.4, pose: 'wave', expression: 'happy', blush: 0.55 },
+      { t: 1.2, pose: 'wave', expression: 'amused', blush: 0.45 },
+      { t: 2.0, pose: 'shy', expression: 'happy', blush: 0.35 },
+      { t: 2.8, pose: 'relaxed', expression: 'happy', blush: 0.25 },
+    ],
+  },
+  {
+    id: 'starlight-spin',
+    name: 'Starlight Spin',
+    duration: 3.6,
+    keys: [
+      { t: 0, pose: 'starlight-reach', expression: 'surprised', blush: 0.15 },
+      { t: 0.45, pose: 'showcase', expression: 'happy', windGust: 0.4 },
+      { t: 0.9, pose: 'twirl', spinVel: 9.5, sparkle: true, windGust: 0.85 },
+      { t: 2.0, pose: 'starlight-reach', expression: 'amused', sparkle: true, blush: 0.3 },
+      { t: 2.8, pose: 'confident', expression: 'happy' },
+      { t: 3.6, pose: 'relaxed', expression: 'happy' },
     ],
   },
   {
@@ -70,6 +83,17 @@ export const EMOTES = Object.freeze([
       { t: 1.6, pose: 'stretch', expression: 'relaxed' },
       { t: 2.5, pose: 'cozy', expression: 'relaxed', hop: 0.35 },
       { t: 3.6, pose: 'relaxed', expression: 'happy' },
+    ],
+  },
+  {
+    id: 'curtsey-glow',
+    name: 'Curtsey Glow',
+    duration: 3.0,
+    keys: [
+      { t: 0, pose: 'curtsy', expression: 'happy', blush: 0.25 },
+      { t: 0.7, pose: 'curtsy', expression: 'amused', blush: 0.4, sparkle: true },
+      { t: 1.6, pose: 'showcase', expression: 'happy', hop: 0.5 },
+      { t: 3.0, pose: 'relaxed', expression: 'happy' },
     ],
   },
 ]);

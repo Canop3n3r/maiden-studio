@@ -25,6 +25,8 @@ export function createControls({
   getStageMode,
   /** Optional: return true to consume the pointer (e.g. soap-bubble pop). */
   onPointerDownConsume,
+  /** Signature Delight on double-tap/click in Touch mode. */
+  onSignatureDelight,
 }) {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -454,18 +456,27 @@ export function createControls({
   }
 
   function onClick() {
-    if (mode !== 'move') return;
     const now = performance.now();
-    if (now - lastTap < 280) {
-      const character = getCharacter();
-      if (character) {
-        character.spinVel += 8.5;
-        character.mood = applyMoodEvent(character.mood, character.id, 'spin', now / 1000);
-        character.dizzyUntil = Math.max(character.dizzyUntil, now / 1000 + 1.5);
-        onMoodChange?.();
-      }
-    }
+    const isDouble = now - lastTap < 300;
     lastTap = now;
+    if (!isDouble) return;
+
+    const character = getCharacter();
+    if (!character) return;
+
+    if (mode === 'interact') {
+      // Signature Delight — joyful twirl/bounce + sparkle (wired via callback)
+      onSignatureDelight?.(character);
+      onMoodChange?.();
+      return;
+    }
+
+    if (mode === 'move') {
+      character.spinVel += 8.5;
+      character.mood = applyMoodEvent(character.mood, character.id, 'spin', now / 1000);
+      character.dizzyUntil = Math.max(character.dizzyUntil, now / 1000 + 1.5);
+      onMoodChange?.();
+    }
   }
 
   canvas.addEventListener('pointerdown', onPointerDown);

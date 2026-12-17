@@ -46,7 +46,12 @@ import { loadAllCast } from './characters/vrm-loader.js';
 import { createControls } from './interaction/controls.js';
 import { createHUD } from './ui/hud.js';
 import { createPersistence, CHARACTER_IDS } from './core/persistence.js';
-import { createSavedLooksStore } from './core/saved-looks.js';
+import {
+  createSavedLooksStore,
+  lookSwatchColors,
+  encodeLookCode,
+  decodeLookCode,
+} from './core/saved-looks.js';
 import {
   surpriseOutfit,
   validateOutfit,
@@ -398,6 +403,24 @@ async function boot() {
       soapBubbles.popAt(hit.point);
       return true;
     },
+    onSignatureDelight: (character) => {
+      if (!character) return;
+      const now = performance.now() / 1000;
+      character.spinVel += 7.5;
+      hopCharacter(character);
+      setCharacterExpression(character, 'happy', now);
+      character.blushBoost = Math.min(1, (character.blushBoost ?? 0) + 0.35);
+      character.mood = setMoodValue(character.mood, Math.min(100, character.mood.value + 8));
+      burstNearHead(character, '#ffb0d0');
+      fx.floatHeartsAt(
+        character.group.position.clone().add(new THREE.Vector3(0, 1.45, 0)),
+        6,
+      );
+      fx.startPetalShower(1.4, studio.backdropId === 'starlight' ? 'stars' : 'petals');
+      audio.play('sparkle');
+      hud?.setMood(character.mood.value);
+      hud?.refresh();
+    },
     onMoodChange: () => {
       hud?.setMood(characters[activeId].mood.value);
       syncSaveCharacter();
@@ -614,6 +637,7 @@ async function boot() {
     },
     mirrorPose: () => mirrorCharacterPose(characters[activeId]),
     quickAction: runQuickAction,
+    getLookSwatches: (look) => lookSwatchColors(look?.outfit),
     saveLookSlot: (name) => {
       savedLooks.add({
         name,
@@ -635,6 +659,30 @@ async function boot() {
     },
     deleteLookSlot: (id) => {
       savedLooks.remove(id);
+      hud?.refresh();
+    },
+    copyLookCode: async (id) => {
+      const look = savedLooks.load().find((l) => l.id === id);
+      if (!look) return;
+      const code = encodeLookCode(look);
+      try {
+        await navigator.clipboard?.writeText?.(code);
+      } catch {
+        prompt('Copy Look Code', code);
+      }
+    },
+    importLookCode: (code) => {
+      const decoded = decodeLookCode(code);
+      if (!decoded) {
+        alert('Could not read that Look Code.');
+        return;
+      }
+      savedLooks.add(decoded);
+      if (decoded.characterId !== activeId) selectCharacter(decoded.characterId);
+      setCharacterOutfit(characters[activeId], validateOutfit(decoded.outfit).outfit);
+      activePose = decoded.pose;
+      setCharacterPose(characters[activeId], decoded.pose, performance.now() / 1000);
+      syncSaveCharacter();
       hud?.refresh();
     },
     setBackdrop: (id) => {

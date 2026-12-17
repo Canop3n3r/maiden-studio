@@ -521,9 +521,42 @@ body {
 
 .saved-look-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   gap: 6px;
   grid-column: 1 / -1;
+  align-items: center;
+}
+
+.saved-look-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.look-swatches {
+  display: inline-flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.look-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.look-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.look-copy {
+  width: 36px;
+  padding: 8px;
+  text-align: center;
 }
 
 .chip.danger {

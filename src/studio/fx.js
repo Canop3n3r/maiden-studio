@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { VRMHumanBoneName } from '@pixiv/three-vrm';
+import {
+  makeSparkleTexture,
+  makeHeartTexture,
+  makePetalTexture,
+  makeBokehTexture,
+  softPointsMaterial,
+} from './particle-textures.js';
 
 /**
  * Poke/headpat sparkle ripples + grab gizmos for Move mode.
@@ -15,13 +22,11 @@ export function createFxLayer(scene) {
   const sparklePos = new Float32Array(sparkleCount * 3);
   const sparkleLife = new Float32Array(sparkleCount);
   sparkleGeo.setAttribute('position', new THREE.BufferAttribute(sparklePos, 3));
-  const sparkleMat = new THREE.PointsMaterial({
+  const sparkleMap = makeSparkleTexture(64);
+  const sparkleMat = softPointsMaterial(sparkleMap, {
     color: '#ffe8c8',
-    size: 0.035,
-    transparent: true,
+    size: 0.07,
     opacity: 0,
-    depthWrite: false,
-    sizeAttenuation: true,
   });
   const sparkles = new THREE.Points(sparkleGeo, sparkleMat);
   sparkles.frustumCulled = false;
@@ -63,13 +68,10 @@ export function createFxLayer(scene) {
   const heartPos = new Float32Array(heartN * 3);
   const heartLife = new Float32Array(heartN);
   heartGeo.setAttribute('position', new THREE.BufferAttribute(heartPos, 3));
-  const heartMat = new THREE.PointsMaterial({
+  const heartMat = softPointsMaterial(makeHeartTexture(64), {
     color: '#ffb0c8',
-    size: 0.05,
-    transparent: true,
+    size: 0.09,
     opacity: 0,
-    depthWrite: false,
-    sizeAttenuation: true,
   });
   const hearts = new THREE.Points(heartGeo, heartMat);
   hearts.frustumCulled = false;
@@ -96,13 +98,12 @@ export function createFxLayer(scene) {
   const petalVel = new Float32Array(petalMax * 3);
   const petalLife = new Float32Array(petalMax);
   petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPos, 3));
-  const petalMat = new THREE.PointsMaterial({
+  const petalMap = makePetalTexture(64);
+  const starMap = makeBokehTexture(64);
+  const petalMat = softPointsMaterial(petalMap, {
     color: '#ffc8d8',
-    size: 0.055,
-    transparent: true,
+    size: 0.1,
     opacity: 0,
-    depthWrite: false,
-    sizeAttenuation: true,
   });
   const petals = new THREE.Points(petalGeo, petalMat);
   petals.frustumCulled = false;
@@ -116,7 +117,10 @@ export function createFxLayer(scene) {
    */
   function startPetalShower(duration = 4.5, kind = 'petals') {
     petalActiveUntil = petalTime + duration;
+    petalMat.map = kind === 'stars' ? starMap : petalMap;
     petalMat.color.set(kind === 'stars' ? '#e8f0ff' : '#ffc0d4');
+    petalMat.size = kind === 'stars' ? 0.08 : 0.1;
+    petalMat.needsUpdate = true;
     petalMat.opacity = 0.9;
     for (let i = 0; i < petalMax; i++) {
       petalPos[i * 3] = (Math.random() - 0.5) * 2.4;

@@ -331,44 +331,50 @@ function wand(color, finish) {
   return g;
 }
 
-/** Delicate pearl & crystal necklace — collarbone hug, distinct beads + center crystal. */
+/** Delicate pearl & crystal necklace — ~16 gleaming beads + faceted crystal drop. */
 function pearlNecklace(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-pearl-necklace';
   const pearl = mat(new THREE.Color('#f8f4f0'), 'silk', {
     emissive: '#fff8f0',
-    emissiveIntensity: 0.14,
+    emissiveIntensity: 0.22,
   });
+  pearl.roughness = 0.22;
+  pearl.metalness = 0.18;
   const crystal = mat(color, finish === 'matte' ? 'metallic' : finish, {
     emissive: '#fff0c8',
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.55,
   });
-  // Tight front collar near neck base / collarbone (normalized +Z ≈ face-forward)
-  const n = 13;
-  const r = 0.04;
+  crystal.roughness = 0.18;
+  crystal.metalness = 0.55;
+  // Snug collarbone curve — individual gleaming pearl beads (no torus ring)
+  const n = 16;
+  const r = 0.042;
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
-    const a = -0.7 + t * 1.4;
+    const a = -0.85 + t * 1.7;
     const mid = i === Math.floor(n / 2);
-    const accent = mid || i % 4 === 2;
     const bead = new THREE.Mesh(
-      new THREE.SphereGeometry(mid ? 0.006 : accent ? 0.0045 : 0.0038, 10, 8),
-      accent ? crystal : pearl,
+      new THREE.SphereGeometry(mid ? 0.0052 : 0.0042, 12, 10),
+      pearl,
     );
     bead.position.set(
       Math.sin(a) * r,
-      -0.04 + Math.cos(a) * 0.006,
-      0.03 + Math.cos(a) * 0.012,
+      -0.038 + Math.cos(a) * 0.007,
+      0.028 + Math.cos(a) * 0.014,
     );
     g.add(bead);
   }
-  // Distinct center crystal pendant
-  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.008, 0), crystal);
-  drop.position.set(0, -0.055, 0.042);
-  drop.rotation.z = Math.PI / 4;
-  const bail = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 8, 6), pearl);
-  bail.position.set(0, -0.046, 0.038);
-  g.add(bail, drop);
+  // Tiny faceted crystal drop pendant in front
+  const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.0075, 0), crystal);
+  drop.position.set(0, -0.058, 0.044);
+  drop.rotation.set(0.15, 0.4, Math.PI / 5);
+  drop.scale.set(0.85, 1.25, 0.85);
+  const bail = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 8, 6), pearl);
+  bail.position.set(0, -0.048, 0.04);
+  const link = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.01, 6), crystal);
+  link.position.set(0, -0.052, 0.042);
+  g.add(bail, link, drop);
   g.position.set(0, -0.028, 0.008);
   return g;
 }
@@ -544,40 +550,52 @@ function filigreeHalo(color, finish) {
   return g;
 }
 
-/** Sculpted plush ribbon ears on a slim headband + tiny bell. */
+/** Flattened, gently curved anime cat/fox ears with soft inner + ribbon/bell. */
 function plushRibbonEars(color, finish) {
   const g = new THREE.Group();
   g.name = 'acc-plush-ears';
   const band = new THREE.Mesh(
-    new THREE.TorusGeometry(0.088, 0.006, 8, 32, Math.PI * 1.2),
+    new THREE.TorusGeometry(0.088, 0.0055, 8, 32, Math.PI * 1.15),
     mat(color.clone().multiplyScalar(0.85), finish),
   );
   band.rotation.x = Math.PI / 2.15;
-  band.position.set(0, 0.12, 0.005);
+  band.position.set(0, 0.118, 0.005);
   g.add(band);
   const outer = mat(color, finish);
-  const inner = mat(new THREE.Color('#f2c4bc'), 'silk');
+  outer.roughness = 0.55;
+  const inner = mat(new THREE.Color('#f4b8b0'), 'silk');
+  inner.roughness = 0.7;
   for (const side of [-1, 1]) {
     const ear = new THREE.Group();
-    const shell = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.085, 7), outer);
-    shell.rotation.x = -0.22;
-    const fluff = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.05, 6), inner);
-    fluff.position.set(0, -0.008, 0.01);
-    fluff.scale.set(0.9, 0.88, 0.72);
-    ear.add(shell, fluff);
-    // Sit clearly above the crown so hair doesn't bury them
-    ear.position.set(side * 0.078, 0.175, -0.015);
-    ear.rotation.z = side * -0.32;
-    ear.rotation.y = side * 0.12;
+    // Flattened teardrop shell (not a rigid cone)
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), outer);
+    shell.scale.set(0.72, 1.35, 0.42);
+    shell.rotation.x = -0.35;
+    // Recessed soft-pink inner ear
+    const fluff = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), inner);
+    fluff.scale.set(0.55, 1.05, 0.28);
+    fluff.position.set(0, -0.004, 0.012);
+    fluff.rotation.x = -0.28;
+    // Tiny ribbon at ear base
+    const ribbon = new THREE.Mesh(
+      new THREE.BoxGeometry(0.018, 0.01, 0.006),
+      mat(color.clone().offsetHSL(0.02, 0.1, 0.08), 'silk'),
+    );
+    ribbon.position.set(0, -0.032, 0.01);
+    ear.add(shell, fluff, ribbon);
+    ear.position.set(side * 0.074, 0.168, -0.012);
+    ear.rotation.z = side * -0.38;
+    ear.rotation.y = side * 0.22;
+    ear.rotation.x = -0.08;
     g.add(ear);
   }
   const bell = new THREE.Mesh(
-    new THREE.SphereGeometry(0.01, 10, 8),
-    mat(new THREE.Color('#e0c35a'), 'metallic', { emissive: '#fff0a0', emissiveIntensity: 0.35 }),
+    new THREE.SphereGeometry(0.009, 10, 8),
+    mat(new THREE.Color('#e0c35a'), 'metallic', { emissive: '#fff0a0', emissiveIntensity: 0.4 }),
   );
-  bell.position.set(0.025, 0.11, 0.055);
-  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 6, 6), mat(new THREE.Color('#c8a050'), 'metallic'));
-  clapper.position.set(0.025, 0.096, 0.055);
+  bell.position.set(0.02, 0.105, 0.052);
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 6, 6), mat(new THREE.Color('#c8a050'), 'metallic'));
+  clapper.position.set(0.02, 0.092, 0.052);
   g.add(bell, clapper);
   return g;
 }

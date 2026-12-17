@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeBokehTexture, makePetalTexture, softPointsMaterial } from './particle-textures.js';
 
 export const BACKDROPS = Object.freeze([
   {
@@ -155,7 +156,7 @@ function buildStarlightTerrace() {
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   const stars = new THREE.Points(
     starGeo,
-    new THREE.PointsMaterial({ color: '#d0e4ff', size: 0.04, transparent: true, opacity: 0.85, depthWrite: false }),
+    softPointsMaterial(makeBokehTexture(64), { color: '#d0e4ff', size: 0.07, opacity: 0.9 }),
   );
 
   // Balustrade strictly BEHIND the pedestal — every vertex at world z < -1.15
@@ -270,18 +271,45 @@ function buildSakuraCourtyard() {
   const g = new THREE.Group();
   g.name = 'sakura-courtyard';
 
-  // Soft twilight gradient disc well behind the turntable
+  // Full 360° soft twilight dome — no hard left/right horizon seam
+  const skyUniforms = {
+    topColor: { value: new THREE.Color('#6a3858') },
+    midColor: { value: new THREE.Color('#4a2848') },
+    bottomColor: { value: new THREE.Color('#2a1830') },
+  };
   const sky = new THREE.Mesh(
-    new THREE.CircleGeometry(5.5, 48),
-    new THREE.MeshStandardMaterial({
-      color: '#5a3050',
-      emissive: '#3a1840',
-      emissiveIntensity: 0.35,
-      roughness: 1,
-      side: THREE.DoubleSide,
+    new THREE.SphereGeometry(12, 48, 24),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: skyUniforms,
+      vertexShader: `
+        varying vec3 vWorld;
+        void main() {
+          vec4 world = modelMatrix * vec4(position, 1.0);
+          vWorld = world.xyz;
+          gl_Position = projectionMatrix * viewMatrix * world;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 midColor;
+        uniform vec3 bottomColor;
+        varying vec3 vWorld;
+        void main() {
+          float h = clamp((vWorld.y + 0.5) / 8.0, 0.0, 1.0);
+          vec3 col = mix(bottomColor, midColor, smoothstep(0.0, 0.42, h));
+          col = mix(col, topColor, smoothstep(0.42, 1.0, h));
+          // Soft horizon haze — seamless in every azimuth
+          float haze = 1.0 - smoothstep(0.8, 2.4, abs(vWorld.y - 0.6));
+          col = mix(col, midColor, haze * 0.22);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
     }),
   );
-  sky.position.set(0, 1.6, -4.2);
+  sky.position.set(0, 1.0, 0);
+  sky.renderOrder = -2;
 
   const lanternMat = new THREE.MeshStandardMaterial({
     color: '#fff0d0',
@@ -314,7 +342,7 @@ function buildSakuraCourtyard() {
     g.add(lantern);
   }
 
-  // Drifting blossom points (decorative; continuous petal shower handled in update via motes)
+  // Soft textured blossom sprites (not square pixels)
   const petalGeo = new THREE.BufferGeometry();
   const n = 48;
   const pos = new Float32Array(n * 3);
@@ -326,13 +354,7 @@ function buildSakuraCourtyard() {
   petalGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const petals = new THREE.Points(
     petalGeo,
-    new THREE.PointsMaterial({
-      color: '#ffc0d4',
-      size: 0.05,
-      transparent: true,
-      opacity: 0.8,
-      depthWrite: false,
-    }),
+    softPointsMaterial(makePetalTexture(64), { color: '#ffd0e0', size: 0.09, opacity: 0.88 }),
   );
   petals.userData.sakuraPetals = true;
   g.add(sky, petals);
@@ -460,15 +482,28 @@ export function createStudio(canvas) {
   pedestal.add(disk);
   const ringMat = new THREE.MeshStandardMaterial({
     color: '#d4c4a8',
-    roughness: 0.3,
-    metalness: 0.5,
-    emissive: '#000000',
-    emissiveIntensity: 0,
+    roughness: 0.28,
+    metalness: 0.55,
+    emissive: '#d4c4a8',
+    emissiveIntensity: 0.12,
   });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.014, 10, 64), ringMat);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.082;
   pedestal.add(ring);
+  // Soft studio rim glow that tracks environment palette
+  const rimGlowMat = new THREE.MeshBasicMaterial({
+    color: '#f0d8b0',
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const rimGlowRing = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.028, 10, 64), rimGlowMat);
+  rimGlowRing.rotation.x = Math.PI / 2;
+  rimGlowRing.position.y = 0.081;
+  rimGlowRing.renderOrder = 2;
+  pedestal.add(rimGlowRing);
   // Soft reflective sheen disk
   const sheen = new THREE.Mesh(
     new THREE.CircleGeometry(0.72, 48),
@@ -577,13 +612,10 @@ export function createStudio(canvas) {
     motePhases[i] = Math.random() * Math.PI * 2;
   }
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
-  const moteMat = new THREE.PointsMaterial({
+  const moteMat = softPointsMaterial(makeBokehTexture(64), {
     color: '#f0e8d8',
-    size: 0.028,
-    transparent: true,
-    opacity: 0.55,
-    depthWrite: false,
-    sizeAttenuation: true,
+    size: 0.055,
+    opacity: 0.6,
   });
   const motes = new THREE.Points(moteGeo, moteMat);
   motes.frustumCulled = false;
@@ -667,6 +699,11 @@ export function createStudio(canvas) {
     ringMat.emissive = new THREE.Color(def.ring);
     ringMat.emissiveIntensity =
       def.id === 'starlight' ? 0.45 : def.id === 'sakura-courtyard' ? 0.35 : def.id === 'warm-sunset' ? 0.2 : 0.08;
+    rimGlowMat.color.set(def.ring);
+    rimGlowMat.opacity =
+      def.id === 'starlight' ? 0.32 : def.id === 'sakura-courtyard' ? 0.3 : def.id === 'pastel-dressing' ? 0.26 : 0.2;
+    // Sakura uses its own seamless dome — hide global cyclorama to avoid left-edge seams
+    backdrop.visible = def.id !== 'sakura-courtyard';
     for (const [sid, g] of Object.entries(stages)) {
       g.visible = sid === def.id;
     }
